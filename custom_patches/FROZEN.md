@@ -10,7 +10,7 @@ makes exactly the same Loop, with the same changes, until you decide to update.
 - The Loop and Learn customizations are copies kept here in `custom_patches/lnl/`
   (Profile Save & Load, watch title, negative insulin damper, taken from Loop and
   Learn's repository on 2026-10-25), not downloaded at each build.
-- Your own changes are here too: heartbeat, shared food list, Nightscout CGM
+- Your own changes are here too: heartbeat, override now, shared food list, Nightscout CGM
   backup source (with the phone name), Nightscout service phone name / backup phone,
   and Basal Lock 125.
 - The branch `loop-3.14.11-frozen` marks this exact version, to come back to it

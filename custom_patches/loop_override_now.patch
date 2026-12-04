@@ -1,0 +1,125 @@
+diff --git a/Loop/Managers/DeviceDataManager.swift b/Loop/Managers/DeviceDataManager.swift
+index 24cf0c5..bf67f31 100644
+--- a/Loop/Managers/DeviceDataManager.swift
++++ b/Loop/Managers/DeviceDataManager.swift
+@@ -7,6 +7,7 @@
+ //
+ 
+ import BackgroundTasks
++import UIKit
+ import HealthKit
+ import LoopKit
+ import LoopKitUI
+@@ -49,6 +50,12 @@ final class DeviceDataManager {
+ 
+     private var lastCGMLoopTrigger: Date = .distantPast
+ 
++    // Override now (custom_patches/loop_override_now.patch): last presets seen, to loop right away when one changes
++    private var presetObserver: NSObjectProtocol?
++    private var lastSeenScheduleOverride: TemporaryScheduleOverride?
++    private var lastSeenPreMealOverride: TemporaryScheduleOverride?
++    private var presetLoopWorkItem: DispatchWorkItem?
++
+     private let automaticDosingStatus: AutomaticDosingStatus
+ 
+     var closedLoopDisallowedLocalizedDescription: String? {
+@@ -441,6 +448,21 @@ final class DeviceDataManager {
+ 
+         loopManager.delegate = self
+ 
++        // Override now: loop right away when an override or pre-meal preset changes
++        lastSeenScheduleOverride = loopManager.settings.scheduleOverride
++        lastSeenPreMealOverride = loopManager.settings.preMealOverride
++        presetObserver = NotificationCenter.default.addObserver(forName: .LoopDataUpdated, object: loopManager, queue: nil) { [weak self] note in
++            guard let self,
++                  let rawContext = note.userInfo?[LoopDataManager.LoopUpdateContextKey] as? LoopDataManager.LoopUpdateContext.RawValue,
++                  LoopDataManager.LoopUpdateContext(rawValue: rawContext) == .preferences
++            else {
++                return
++            }
++            self.queue.async {
++                self.checkPresetChange()
++            }
++        }
++
+         alertManager.alertStore.delegate = self
+         carbStore.delegate = self
+         doseStore.delegate = self
+@@ -1805,3 +1827,77 @@ extension DeviceDataManager: DeviceStatusProvider {}
+ extension DeviceDataManager {
+     var detectedSystemTimeOffset: TimeInterval { trustedTimeChecker.detectedSystemTimeOffset }
+ }
++
++// MARK: - Override now (custom_patches/loop_override_now.patch)
++// Loop only loops on a new CGM reading, at most once every 4.2 minutes, so a new override or
++// pre-meal waited up to 5-6 minutes before any insulin change. This loops right away instead.
++extension DeviceDataManager {
++    private func checkPresetChange() {
++        dispatchPrecondition(condition: .onQueue(queue))
++
++        let settings = loopManager.settings
++        let scheduleOverride = settings.scheduleOverride
++        let preMealOverride = settings.preMealOverride
++        defer {
++            lastSeenScheduleOverride = scheduleOverride
++            lastSeenPreMealOverride = preMealOverride
++        }
++
++        // Override turned on, changed or cancelled; pre-meal turned on. Pre-meal being turned off is
++        // left to the normal rhythm: Loop turns it off itself when carbs are saved, just before a bolus.
++        let overrideChanged = scheduleOverride != lastSeenScheduleOverride
++        let preMealTurnedOn = preMealOverride != nil && preMealOverride != lastSeenPreMealOverride
++        guard overrideChanged || preMealTurnedOn else {
++            return
++        }
++
++        log.default("Override now: %{public}@ changed, looping in 2 s", overrideChanged ? "override" : "pre-meal")
++
++        // Several quick changes (e.g. cancel one override and start another) give a single loop.
++        presetLoopWorkItem?.cancel()
++        let workItem = DispatchWorkItem { [weak self] in
++            self?.loopForPresetChange()
++        }
++        presetLoopWorkItem = workItem
++        queue.asyncAfter(deadline: .now() + .seconds(2), execute: workItem)
++    }
++
++    private func loopForPresetChange() {
++        dispatchPrecondition(condition: .onQueue(queue))
++
++        // A remote override (Nightscout, MG Plus) can arrive while Loop is in the background:
++        // keep it awake long enough to fetch the reading and talk to the pump.
++        var backgroundTask = UIBackgroundTaskIdentifier.invalid
++        let endBackgroundTask = {   // always run on the main queue
++            if backgroundTask != .invalid {
++                UIApplication.shared.endBackgroundTask(backgroundTask)
++                backgroundTask = .invalid
++            }
++        }
++        DispatchQueue.main.async {
++            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Override now", expirationHandler: endBackgroundTask)
++            // Give the loop up to 25 s to fetch the reading and talk to the pump.
++            DispatchQueue.main.asyncAfter(deadline: .now() + 25, execute: endBackgroundTask)
++        }
++
++        let loopNow = {
++            self.log.default("Override now: triggering loop")
++            self.lastCGMLoopTrigger = Date()
++            self.checkPumpDataAndLoop()
++        }
++
++        // Get the newest reading first (Nightscout has one every minute), then loop. Loop itself
++        // still refuses to dose if the latest reading is too old.
++        guard let cgmManager = cgmManager else {
++            loopNow()
++            return
++        }
++        cgmManager.fetchNewDataIfNeeded { result in
++            self.queue.async {
++                self.processCGMReadingResult(cgmManager, readingResult: result) {
++                    loopNow()
++                }
++            }
++        }
++    }
++}
