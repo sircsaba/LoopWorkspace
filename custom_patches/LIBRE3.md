@@ -13,6 +13,7 @@ plugin. This branch adds it to the frozen Loop 3.14.11:
   - no warm-up / inoperable fields in the CGM status,
   - no "sensor issue" CGM event (written to LibreLoop's log instead),
   - the short unit text from 3.14.11's `shortLocalizedUnitString()`.
+  - backfill samples without the `isBackfill` flag, and the older alert acknowledgement call.
 - Loop 3.14.11 already has the NFC capability and NFC text that pairing needs.
 
 Only one app can read a sensor at a time: to move a sensor between Loop and MG Libre Reader, use

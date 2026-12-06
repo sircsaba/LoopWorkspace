@@ -1,5 +1,5 @@
 diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
-index dc4cef4..daa5e24 100644
+index dc4cef4..34d6e06 100644
 --- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 +++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 @@ -432,9 +432,9 @@ public final class LibreLoopCGMManager: CGMManager {
@@ -14,6 +14,15 @@ index dc4cef4..daa5e24 100644
                                  lastCommunicationDate: state.latestReadingTimestamp,
                                  device: device)
      }
+@@ -821,7 +821,7 @@ public final class LibreLoopCGMManager: CGMManager {
+ 
+     // AlertResponder. Tidepool-sync's LoopKit replaced the completion-handler
+     // signature with async/throws.
+-    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier) async throws {}
++    public func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier, completion: @escaping (Error?) -> Void) { completion(nil) }
+ 
+     // AlertSoundVendor.
+     public func getSoundBaseURL() -> URL? { nil }
 @@ -905,9 +905,9 @@ struct LibreLoopGlucoseDisplay: GlucoseDisplayable {
          }
      }
@@ -27,7 +36,7 @@ index dc4cef4..daa5e24 100644
      }
  }
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 16fc8c7..4720a95 100644
+index 16fc8c7..8baa186 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 @@ -357,13 +357,8 @@ extension LibreLoopCGMManager {
@@ -69,7 +78,17 @@ index 16fc8c7..4720a95 100644
                  condition: nil,
                  trend: nil,
                  trendRate: nil,
-@@ -845,7 +840,7 @@ extension LibreLoopCGMManager {
+@@ -737,8 +732,7 @@ extension LibreLoopCGMManager {
+                 // duplicate point at the same timestamp.
+                 syncIdentifier: "libreloop-\(serial)-\(sample.lifeCount)",
+                 syncVersion: 1,
+-                device: device,
+-                isBackfill: true
++                device: device
+             ))
+             displaySamples.append(LibreLoopGlucoseSample(
+                 date: date,
+@@ -845,7 +839,7 @@ extension LibreLoopCGMManager {
          let date = activatedAt.addingTimeInterval(TimeInterval(lifeCount) * 60)
          let sample = NewGlucoseSample(
              date: date,
@@ -78,6 +97,16 @@ index 16fc8c7..4720a95 100644
              condition: nil,
              trend: nil,
              trendRate: nil,
+@@ -853,8 +847,7 @@ extension LibreLoopCGMManager {
+             wasUserEntered: false,
+             syncIdentifier: "libreloop-\(serial)-\(lifeCount)",
+             syncVersion: 1,
+-            device: device,
+-            isBackfill: true
++            device: device
+         )
+         backfillForwardedLifeCounts.insert(lifeCount)
+         recordBackfillSamples([LibreLoopGlucoseSample(
 diff --git a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift b/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
 index 7488601..fbde449 100644
 --- a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
