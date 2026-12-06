@@ -108,7 +108,7 @@ index 16fc8c7..8baa186 100644
          backfillForwardedLifeCounts.insert(lifeCount)
          recordBackfillSamples([LibreLoopGlucoseSample(
 diff --git a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift b/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
-index 7488601..3eb4ba9 100644
+index 7488601..bd0f282 100644
 --- a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
 +++ b/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
 @@ -1,3 +1,4 @@
@@ -130,12 +130,12 @@ index 7488601..3eb4ba9 100644
                  if let rate = sample.rateOfChangeMgDLPerMinute {
                      LabeledContent(LocalizedString("Rate of change", comment: "Sample detail: rate of change"), value: displayGlucosePreference.formatMinuteRate(
 -                        LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
-+                        HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
++                        HKQuantity(unit: HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)).unitDivided(by: .minute()), doubleValue: rate)))
                  } else {
                      LabeledContent(LocalizedString("Rate of change", comment: "Sample detail: rate of change"), value: "—")
                  }
 diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
-index bdf053d..9d3f0f0 100644
+index bdf053d..56e91c7 100644
 --- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
 +++ b/LibreLoopUI/Views/LibreLoopSettingsView.swift
 @@ -1,3 +1,4 @@
@@ -163,7 +163,7 @@ index bdf053d..9d3f0f0 100644
                      if let rate = sample.rateOfChangeMgDLPerMinute {
                          Text(displayGlucosePreference.formatMinuteRate(
 -                                LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
-+                                HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
++                                HKQuantity(unit: HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)).unitDivided(by: .minute()), doubleValue: rate)))
                              .foregroundStyle(.secondary)
                              .monospacedDigit()
                      }
@@ -193,7 +193,7 @@ index bdf053d..9d3f0f0 100644
              if let rate = sample.rateOfChangeMgDLPerMinute {
                  Text(displayGlucosePreference.formatMinuteRate(
 -                        LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate),
-+                        HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate),
++                        HKQuantity(unit: HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)).unitDivided(by: .minute()), doubleValue: rate),
                          includeUnit: false))
                      .foregroundStyle(.secondary)
                      .monospacedDigit()
