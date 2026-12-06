@@ -118,6 +118,14 @@
       }
     },
     {
+      "identity" : "roundwhitedisckit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/airedev326/RoundWhiteDiscKit.git",
+      "state" : {
+        "revision" : "e66da6cc34680fecbbb87812279163dcc1a842b4"
+      }
+    },
+    {
       "identity" : "slidebutton",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/no-comment/SlideButton",

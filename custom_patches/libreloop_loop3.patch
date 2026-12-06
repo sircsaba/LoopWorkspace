@@ -1,0 +1,170 @@
+diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
+index dc4cef4..daa5e24 100644
+--- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
++++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
+@@ -432,9 +432,9 @@ public final class LibreLoopCGMManager: CGMManager {
+         case .warmup, .pairingWarmup: inWarmup = true
+         default: inWarmup = false
+         }
++        // Loop 3.14.11's LoopKit has no warm-up / inoperable fields in CGMManagerStatus.
++        _ = inWarmup
+         return CGMManagerStatus(hasValidSensorSession: state.sensorSerial != nil && !state.sensorNeedsReplacement,
+-                                inSensorWarmup: inWarmup,
+-                                isInoperable: isInoperable,
+                                 lastCommunicationDate: state.latestReadingTimestamp,
+                                 device: device)
+     }
+@@ -905,9 +905,9 @@ struct LibreLoopGlucoseDisplay: GlucoseDisplayable {
+         }
+     }
+ 
+-    var trendRate: LoopQuantity? {
++    var trendRate: HKQuantity? {
+         sample.rateOfChangeMgDLPerMinute.map {
+-            LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
++            HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
+         }
+     }
+ }
+diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
+index 16fc8c7..4720a95 100644
+--- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
++++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
+@@ -357,13 +357,8 @@ extension LibreLoopCGMManager {
+         if let issue, issue != state.reportedSensorIssue {
+             var failed = false
+             if case .failed = sensorLifecycle { failed = true }
+-            events.append(PersistedCgmEvent(
+-                date: Date(),
+-                type: .sensorIssue,
+-                deviceIdentifier: serial,
+-                error: CgmEventError(code: issue, isFatal: failed),
+-                metadata: ["errorData": String(status.errorData), "patchState": String(status.patchState)]
+-            ))
++            // Loop 3.14.11's LoopKit has no .sensorIssue event: log it instead.
++            llog("sensor issue \(issue) fatal=\(failed) errorData=\(status.errorData) patchState=\(status.patchState)")
+         }
+         if ends {
+             events.append(PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: serial))
+@@ -654,11 +649,11 @@ extension LibreLoopCGMManager {
+ 
+         let newSample = NewGlucoseSample(
+             date: sample.date,
+-            quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
++            quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
+             condition: loopCondition,
+             trend: Self.mapTrend(sample.trend),
+             trendRate: sample.rateOfChangeMgDLPerMinute.map {
+-                LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
++                HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0)
+             },
+             isDisplayOnly: isDisplayOnly,
+             wasUserEntered: false,
+@@ -725,7 +720,7 @@ extension LibreLoopCGMManager {
+             let date = activatedAt.addingTimeInterval(TimeInterval(sample.lifeCount) * 60)
+             newSamples.append(NewGlucoseSample(
+                 date: date,
+-                quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: Double(mgdl)),
++                quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: Double(mgdl)),
+                 condition: nil,
+                 trend: nil,
+                 trendRate: nil,
+@@ -845,7 +840,7 @@ extension LibreLoopCGMManager {
+         let date = activatedAt.addingTimeInterval(TimeInterval(lifeCount) * 60)
+         let sample = NewGlucoseSample(
+             date: date,
+-            quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: Double(mgdl)),
++            quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: Double(mgdl)),
+             condition: nil,
+             trend: nil,
+             trendRate: nil,
+diff --git a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift b/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
+index 7488601..fbde449 100644
+--- a/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
++++ b/LibreLoopUI/Views/LibreLoopSampleDetailView.swift
+@@ -1,3 +1,4 @@
++import HealthKit
+ import SwiftUI
+ import LibreLoop
+ import LoopKit
+@@ -14,7 +15,7 @@ struct LibreLoopSampleDetailView: View {
+         List {
+             Section(LocalizedString("Reading", comment: "Sample detail section: reading")) {
+                 LabeledContent(LocalizedString("Value", comment: "Sample detail: glucose value"), value: displayGlucosePreference.format(
+-                    LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL)))
++                    HKQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL)))
+                 LabeledContent(LocalizedString("Time", comment: "Sample detail: time"), value: sample.date.formatted(date: .abbreviated, time: .standard))
+                 LabeledContent(LocalizedString("Time (relative)", comment: "Sample detail: relative time")) {
+                     Text(sample.date, style: .relative)
+@@ -23,7 +24,7 @@ struct LibreLoopSampleDetailView: View {
+                 LabeledContent(LocalizedString("Trend", comment: "Sample detail: trend"), value: trendLabel)
+                 if let rate = sample.rateOfChangeMgDLPerMinute {
+                     LabeledContent(LocalizedString("Rate of change", comment: "Sample detail: rate of change"), value: displayGlucosePreference.formatMinuteRate(
+-                        LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
++                        HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
+                 } else {
+                     LabeledContent(LocalizedString("Rate of change", comment: "Sample detail: rate of change"), value: "—")
+                 }
+diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
+index bdf053d..92a8e58 100644
+--- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
++++ b/LibreLoopUI/Views/LibreLoopSettingsView.swift
+@@ -1,3 +1,4 @@
++import HealthKit
+ import SwiftUI
+ import LibreLoop
+ import LoopKit
+@@ -245,12 +246,12 @@ struct LibreLoopSettingsView: View {
+             if let sample = viewModel.latestSample {
+                 HStack(alignment: .firstTextBaseline) {
+                     Text(displayGlucosePreference.format(
+-                            LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
++                            HKQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
+                             includeUnit: false))
+                         .font(.system(size: 44, weight: .semibold, design: .rounded))
+                         .monospacedDigit()
+                         .foregroundStyle(sample.isActionable ? .primary : .secondary)
+-                    Text(displayGlucosePreference.unit.localizedShortUnitString)
++                    Text(displayGlucosePreference.unit.shortLocalizedUnitString())
+                         .font(.headline)
+                         .foregroundStyle(.secondary)
+                     Spacer()
+@@ -264,7 +265,7 @@ struct LibreLoopSettingsView: View {
+                     Spacer()
+                     if let rate = sample.rateOfChangeMgDLPerMinute {
+                         Text(displayGlucosePreference.formatMinuteRate(
+-                                LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
++                                HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate)))
+                             .foregroundStyle(.secondary)
+                             .monospacedDigit()
+                     }
+@@ -563,9 +564,9 @@ struct LibreLoopReadingHeaderRow: View {
+         HStack {
+             Text(LocalizedString("Time", comment: "Recent readings column header: time"))
+                 .frame(width: 72, alignment: .leading)
+-            Text(displayGlucosePreference.unit.localizedShortUnitString)
++            Text(displayGlucosePreference.unit.shortLocalizedUnitString())
+                 .frame(width: 48, alignment: .trailing)
+-            Text("\(displayGlucosePreference.unit.localizedShortUnitString)/min")
++            Text("\(displayGlucosePreference.unit.shortLocalizedUnitString())/min")
+                 .frame(width: 56, alignment: .trailing)
+             Spacer()
+             Text(LocalizedString("Trend", comment: "Recent readings column header: trend"))
+@@ -586,7 +587,7 @@ struct LibreLoopReadingRow: View {
+                 .monospacedDigit()
+                 .frame(width: 72, alignment: .leading)
+             Text(displayGlucosePreference.format(
+-                    LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
++                    HKQuantity(unit: .milligramsPerDeciliter, doubleValue: sample.valueMgDL),
+                     includeUnit: false))
+                 .font(.body.weight(.semibold))
+                 .monospacedDigit()
+@@ -594,7 +595,7 @@ struct LibreLoopReadingRow: View {
+                 .frame(width: 48, alignment: .trailing)
+             if let rate = sample.rateOfChangeMgDLPerMinute {
+                 Text(displayGlucosePreference.formatMinuteRate(
+-                        LoopQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate),
++                        HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: rate),
+                         includeUnit: false))
+                     .foregroundStyle(.secondary)
+                     .monospacedDigit()

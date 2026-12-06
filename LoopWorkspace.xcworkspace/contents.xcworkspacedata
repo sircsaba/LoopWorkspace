@@ -133,6 +133,9 @@
       location = "group:LibreTransmitter/LibreTransmitter.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:LibreLoop/LibreLoop.xcodeproj">
+   </FileRef>
+   <FileRef
       location = "group:LoopSupport/LoopSupport.xcodeproj">
    </FileRef>
    <FileRef

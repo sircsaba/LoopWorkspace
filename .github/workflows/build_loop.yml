@@ -215,6 +215,8 @@ jobs:
           git apply --directory=NightscoutRemoteCGM -v --whitespace=fix ./custom_patches/nightscout_cgm_backup_source.patch
           # Nightscout service: phone name and network in Loop's status uploads; a backup phone uploads nothing
           git apply --directory=NightscoutService -v --whitespace=fix ./custom_patches/nightscout_service_phone.patch
+          # LibreLoop (FreeStyle Libre 3 / 3 Plus CGM, from Loop's dev version) fitted to Loop 3.14.11 (see custom_patches/LIBRE3.md)
+          git apply --directory=LibreLoop -v --whitespace=fix ./custom_patches/libreloop_loop3.patch
 
           # Add patches for customization of additional submodules by following the templates above, 
           # and make sure to specify the submodule by setting "--directory=(submodule_name)".

@@ -1,0 +1,51 @@
+name: Libre 3 compile check (no signing)
+# Builds Loop with the LibreLoop CGM on the libre3 branch, without signing or uploading,
+# to check that it compiles. Runs on each push to libre3.
+on:
+  push:
+    branches: [libre3]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Select Xcode version
+        run: "sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer"
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Apply the same patches as the real build
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('.github/workflows/build_loop.yml').read()
+          i = s.index('- name: Customize Loop')
+          j = s.index('run: |', i) + len('run: |')
+          block = []
+          for line in s[j:].splitlines()[1:]:
+              if line.strip() and not line.startswith('          '):
+                  break
+              block.append(line[10:] if line.startswith('          ') else line)
+          open('customize.sh', 'w').write('set -e\n' + '\n'.join(block) + '\n')
+          PY
+          bash customize.sh
+
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -workspace LoopWorkspace.xcworkspace -scheme LoopWorkspace -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 \
+            | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log || { grep -E "error:" build.log | sort -u | head -60; exit 1; }
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: libre3-build-log
+          path: build.log
