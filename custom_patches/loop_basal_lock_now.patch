@@ -1,0 +1,61 @@
+diff --git a/Loop/Managers/DeviceDataManager.swift b/Loop/Managers/DeviceDataManager.swift
+index bf67f31..e33049f 100644
+--- a/Loop/Managers/DeviceDataManager.swift
++++ b/Loop/Managers/DeviceDataManager.swift
+@@ -55,6 +55,9 @@ final class DeviceDataManager {
+     private var lastSeenScheduleOverride: TemporaryScheduleOverride?
+     private var lastSeenPreMealOverride: TemporaryScheduleOverride?
+     private var presetLoopWorkItem: DispatchWorkItem?
++    // Basal Lock now (custom_patches/loop_basal_lock_now.patch): newest glucose seen, to notice it going above the threshold
++    private var basalLockLastGlucose: Double?
++    private var basalLockLastTrigger: Date = .distantPast
+ 
+     private let automaticDosingStatus: AutomaticDosingStatus
+ 
+@@ -604,6 +607,7 @@ final class DeviceDataManager {
+     private func processCGMReadingResult(_ manager: CGMManager, readingResult: CGMReadingResult, completion: @escaping () -> Void) {
+         switch readingResult {
+         case .newData(let values):
++            checkBasalLockCrossing(values)
+             loopManager.addGlucoseSamples(values) { result in
+                 if case .success(let samples) = result {
+                     self.analyticsServicesManager.didStoreGlucose(samples)
+@@ -1901,3 +1905,38 @@ extension DeviceDataManager {
+         }
+     }
+ }
++
++// MARK: - Basal Lock now (custom_patches/loop_basal_lock_now.patch)
++// Basal Lock only acts when Loop calculates a dose, at most every 4.2 minutes. When a new reading
++// goes above the Basal Lock threshold, this loops right away so a reduced temp basal is lifted at once.
++extension DeviceDataManager {
++    private func checkBasalLockCrossing(_ values: [NewGlucoseSample]) {
++        guard let newest = values.max(by: { $0.date < $1.date }) else { return }
++        let mgdl = newest.quantity.doubleValue(for: .milligramsPerDeciliter)
++        let date = newest.date
++        queue.async {
++            let previous = self.basalLockLastGlucose
++            self.basalLockLastGlucose = mgdl
++            // The Basal Lock settings (same keys as the Basal Lock customization).
++            let defaults = UserDefaults.standard
++            guard defaults.bool(forKey: "isBasalLockEnabled") else { return }
++            let threshold = defaults.object(forKey: "basalLockThreshold") as? Double ?? 250
++            guard let previous, previous <= threshold, mgdl > threshold,
++                  date > Date().addingTimeInterval(-10 * 60),
++                  Date().timeIntervalSince(self.basalLockLastTrigger) > 120
++            else {
++                return
++            }
++            self.basalLockLastTrigger = Date()
++            self.log.default("Basal Lock now: glucose %{public}@ mg/dL went above %{public}@, looping in 2 s",
++                             String(Int(mgdl)), String(Int(threshold)))
++            // Same path as Override now (one loop for several quick triggers).
++            self.presetLoopWorkItem?.cancel()
++            let workItem = DispatchWorkItem { [weak self] in
++                self?.loopForPresetChange()
++            }
++            self.presetLoopWorkItem = workItem
++            self.queue.asyncAfter(deadline: .now() + .seconds(2), execute: workItem)
++        }
++    }
++}
