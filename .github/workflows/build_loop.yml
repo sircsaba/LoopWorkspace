@@ -211,6 +211,8 @@ jobs:
           git apply --directory=Loop -v --whitespace=fix ./custom_patches/loop_shared_foods.patch
           # Override now: an override or pre-meal starts a loop right away instead of waiting up to 5 min (see custom_patches/OVERRIDE_NOW.md)
           git apply --directory=Loop -v --whitespace=fix ./custom_patches/loop_override_now.patch
+          # Basal Lock now: a reading going above the Basal Lock threshold starts a loop right away (see custom_patches/OVERRIDE_NOW.md)
+          git apply --directory=Loop -v --whitespace=fix ./custom_patches/loop_basal_lock_now.patch
           # Nightscout CGM: second "backup server" source with a Nightscout / Backup selector in its settings
           git apply --directory=NightscoutRemoteCGM -v --whitespace=fix ./custom_patches/nightscout_cgm_backup_source.patch
           # Nightscout service: phone name and network in Loop's status uploads; a backup phone uploads nothing

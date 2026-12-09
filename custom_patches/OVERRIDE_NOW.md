@@ -30,3 +30,15 @@ Not changed:
   old, or during crash recovery.
 
 In Loop's log (Settings › Issue Report) look for `Override now:`.
+
+# Basal Lock now
+
+`loop_basal_lock_now.patch` (applied right after `loop_override_now.patch`, in the same file).
+
+Basal Lock only acts when Loop calculates a dose, at most every 4.2 minutes. When a new reading goes
+above the Basal Lock threshold (it was at or below it before), Loop now loops right away (2 seconds
+later, through the same path as Override now), so a reduced temp basal is lifted at once.
+
+- Only when Basal Lock is on (its own settings: on/off and threshold, read the same way).
+- Once per crossing, at most every 2 minutes, and only for a reading less than 10 minutes old.
+- In Loop's log: `Basal Lock now:`.
