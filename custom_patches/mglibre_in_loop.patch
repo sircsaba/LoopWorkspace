@@ -67,7 +67,7 @@ index 3b53507..b32bacc 100644
  				FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */,
  				CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */,
 diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
-index 34d6e06..29ade71 100644
+index 34d6e06..2619f96 100644
 --- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 +++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 @@ -8,7 +8,7 @@ import UIKit
@@ -79,7 +79,7 @@ index 34d6e06..29ade71 100644
      public static let healthKitStorageDelay: TimeInterval = 0
  
      public var localizedTitle: String { Self.localizedTitle }
-@@ -54,6 +54,12 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -54,6 +54,16 @@ public final class LibreLoopCGMManager: CGMManager {
      /// the link, which fires didDisconnect, which schedules the next
      /// attempt. CB itself handles the wait-for-reachability.
      var reconnectAttempt: Task<Void, Never>?
@@ -89,10 +89,14 @@ index 34d6e06..29ade71 100644
 +    var mgLastConnectRequestAt: Date?
 +    var mgConnectFailures = 0
 +    var mgFailRetryPending = false
++    /// MG Libre: the old sensor still read while a new one warms up.
++    var mgOverlap: MGOverlap?
++    /// MG Libre: newest reading taken from the Nightscout-style site.
++    var mgNSLastDate: Date?
      /// Set once the CGM has been deleted. The BLE central is now shared across
      /// manager lifetimes, so a deleted manager must stop driving it — otherwise
      /// its reconnect loop re-establishes a session that collides with the
-@@ -364,6 +370,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -364,6 +374,7 @@ public final class LibreLoopCGMManager: CGMManager {
          // deviceIdentifier still resolves to the session that's ending.
          // Matches the .sensorStart we emitted at pairing time so Loop's
          // CgmEventStore has a clean session boundary.
@@ -100,7 +104,20 @@ index 34d6e06..29ade71 100644
          if let serial = state.sensorSerial, !state.sensorEndRecorded {
              let event = PersistedCgmEvent(
                  date: Date(),
-@@ -575,6 +582,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -409,8 +420,10 @@ public final class LibreLoopCGMManager: CGMManager {
+     public let isOnboarded = true
+ 
+     public var appURL: URL? { nil }
+-    public var providesBLEHeartbeat: Bool { true }
+-    public var shouldSyncToRemoteService: Bool { true }
++    // MG Libre: while glucose comes from the Nightscout-style site, the pump keeps Loop awake and
++    // Loop does not upload that glucose back.
++    public var providesBLEHeartbeat: Bool { !mgNightscoutMode }
++    public var shouldSyncToRemoteService: Bool { !mgNightscoutMode }
+     public var managedDataInterval: TimeInterval? { nil }
+     public var glucoseDisplay: GlucoseDisplayable? {
+         guard let sample = state.latestSample else { return nil }
+@@ -575,6 +588,7 @@ public final class LibreLoopCGMManager: CGMManager {
              // is pure noise (and historically participated in a
              // central.connect re-fire loop during the handshake
              // window).
@@ -108,7 +125,7 @@ index 34d6e06..29ade71 100644
              if p.identifier == self.state.peripheralID, self.reconnectAttempt == nil {
                  self.lastReconnectAttemptStartedAt = nil
                  self.scheduleReconnect()
-@@ -588,7 +596,17 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -588,10 +602,21 @@ public final class LibreLoopCGMManager: CGMManager {
              // flight. A failed connect means no session was built, so
              // there's nothing in flight to unwind anyway.
              if p.identifier == self.state.peripheralID {
@@ -127,7 +144,19 @@ index 34d6e06..29ade71 100644
              }
          case .didDisconnect(let p, let err):
              llog("ble: didDisconnect \(p.identifier.uuidString) error=\(err?.localizedDescription ?? "nil")")
-@@ -641,7 +659,9 @@ public final class LibreLoopCGMManager: CGMManager {
++            if let o = self.mgOverlap, p.identifier == o.old.peripheralID { o.bluetoothEvent() }
+             // Don't cancel the in-flight handshake Task. Cancelling only
+             // the wrapper Task left LibreLoopPairingService.reconnect()
+             // running (it isn't cancellation-aware) AND cleared the
+@@ -623,6 +648,7 @@ public final class LibreLoopCGMManager: CGMManager {
+             }
+         case .connectionEvent(let e, let p):
+             llog("connection event: \(e.rawValue) peripheral=\(p.identifier.uuidString)")
++            if let o = self.mgOverlap, p.identifier == o.old.peripheralID { o.bluetoothEvent() }
+             if p.identifier == self.state.peripheralID {
+                 if e == .peerDisconnected, self.monitor != nil {
+                     self.handleMonitorDisconnect()
+@@ -641,7 +667,9 @@ public final class LibreLoopCGMManager: CGMManager {
              // only fires for an already-paired sensor.
              if let id = self.state.peripheralID, d.id == id {
                  llog("ble: didDiscover \(d.id.uuidString) rssi=\(d.rssi) (our sensor advertising)")
@@ -138,7 +167,15 @@ index 34d6e06..29ade71 100644
                      self.scanner.requestConnect(d.peripheral)
                  }
              }
-@@ -790,6 +810,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -774,6 +802,7 @@ public final class LibreLoopCGMManager: CGMManager {
+             _ = scanner
+             scheduleReconnect()
+         }
++        DispatchQueue.main.async { [weak self] in self?.mgResumeOverlap() }
+     }
+ 
+     public func fetchNewDataIfNeeded(_ completion: @escaping (CGMReadingResult) -> Void) {
+@@ -790,6 +819,7 @@ public final class LibreLoopCGMManager: CGMManager {
          //      while the BLE link stays up (a firmware glitch CB can't
          //      detect). Force a disconnect; the didDisconnect event drives
          //      scheduleReconnect, so recovery is fully automatic.
@@ -146,8 +183,21 @@ index 34d6e06..29ade71 100644
          DispatchQueue.main.async { [weak self] in
              guard let self else { return }
              if self.monitor == nil, self.state.blePIN != nil {
+@@ -798,7 +828,11 @@ public final class LibreLoopCGMManager: CGMManager {
+                 self.forceDisconnectForMuteRecovery()
+             }
+         }
+-        completion(.noData)
++        if mgNightscoutMode {
++            mgFetchNightscout(completion)
++        } else {
++            completion(.noData)
++        }
+     }
+ 
+     /// Diagnostic (event-driven, NO timer): called when the user opens the CGM
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 8baa186..a7eda77 100644
+index 8baa186..d808ee2 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 @@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
@@ -213,7 +263,20 @@ index 8baa186..a7eda77 100644
  
          notifyStateObservers()
  
-@@ -748,6 +767,7 @@ extension LibreLoopCGMManager {
+@@ -618,6 +637,12 @@ extension LibreLoopCGMManager {
+         }
+ 
+         let isDisplayOnly = !sample.isActionable
++        // MG Libre: while the old sensor is still read during warm-up, the new one's warm-up
++        // (display-only) points are not sent; its first usable reading ends the overlap.
++        if mgOverlap != nil {
++            if isDisplayOnly { return }
++            mgEndOverlap("the new sensor's readings started")
++        }
+ 
+         if !state.experimentalMinuteByMinuteForwarding,
+            let last = state.latestForwardedToLoopAt,
+@@ -748,6 +773,7 @@ extension LibreLoopCGMManager {
              backfillForwardedLifeCounts.insert(sample.lifeCount)
          }
          recordBackfillSamples(displaySamples)
@@ -221,7 +284,7 @@ index 8baa186..a7eda77 100644
          if !newSamples.isEmpty {
              delegateQueue?.async { [weak self] in
                  guard let self else { return }
-@@ -935,6 +955,7 @@ extension LibreLoopCGMManager {
+@@ -935,6 +961,7 @@ extension LibreLoopCGMManager {
              llog("reconnect: no saved state; not scheduling")
              return
          }
@@ -229,7 +292,7 @@ index 8baa186..a7eda77 100644
          // (Re-)arm the CB connect intent first, before any debounce.
          // We should NEVER sit "disconnected with no CB intent
          // pending" -- otherwise the peripheral returning to range
-@@ -961,7 +982,9 @@ extension LibreLoopCGMManager {
+@@ -961,7 +988,9 @@ extension LibreLoopCGMManager {
          //    .disconnected.
          if let peripheralID = state.peripheralID,
             let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
@@ -240,7 +303,7 @@ index 8baa186..a7eda77 100644
              llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
              scanner.requestConnect(peripheral)
          }
-@@ -1100,7 +1123,8 @@ extension LibreLoopCGMManager {
+@@ -1100,7 +1129,8 @@ extension LibreLoopCGMManager {
                  blePIN: blePIN,
                  phase5RawKey: cachedPhase5,
                  appIdentity: cachedKeys?.appIdentity,
@@ -250,6 +313,15 @@ index 8baa186..a7eda77 100644
              ) { [weak self] stage in
                  llog("reconnect stage: \(String(describing: stage))")
                  self?.updateStatusDetail(Self.statusText(for: stage))
+@@ -1183,7 +1213,7 @@ extension LibreLoopCGMManager {
+         Task { await delegate?.issueAlert(alert) }
+     }
+ 
+-    private static func mapTrend(_ trend: LibreLoopGlucoseSample.Trend) -> GlucoseTrend? {
++    static func mapTrend(_ trend: LibreLoopGlucoseSample.Trend) -> GlucoseTrend? {
+         LibreLoopGlucoseDisplay.mapTrend(trend)
+     }
+ 
 diff --git a/LibreLoop/Pairing/LibreLoopPairingService.swift b/LibreLoop/Pairing/LibreLoopPairingService.swift
 index 7643573..8ec18fa 100644
 --- a/LibreLoop/Pairing/LibreLoopPairingService.swift
@@ -312,10 +384,10 @@ index d6cd42e..c44236b 100644
      // map; dropping it tears the BLE connection down.
 diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
 new file mode 100644
-index 0000000..e19406e
+index 0000000..17cc6ce
 --- /dev/null
 +++ b/LibreLoop/Sensor/MGLibre.swift
-@@ -0,0 +1,708 @@
+@@ -0,0 +1,1039 @@
 +// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
 +// of LibreLoop (which reads the sensor and gives Loop every reading).
 +//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
@@ -328,6 +400,9 @@ index 0000000..e19406e
 +import CryptoKit
 +import UserNotifications
 +import CoreBluetooth
++import HealthKit
++import LoopKit
++import RoundWhiteDiscKit
 +
 +// MARK: - Model
 +
@@ -411,6 +486,18 @@ index 0000000..e19406e
 +    @Published public var high: Double { didSet { d.set(high, forKey: "mglibre.aHigh") } }
 +    @Published public var noDataMin: Int { didSet { d.set(noDataMin, forKey: "mglibre.aNoData") } }
 +    @Published public var mmol: Bool { didSet { d.set(mmol, forKey: "mglibre.mmol") } }
++    // Glucose source when Loop doesn't hold the sensor: a Nightscout-style site (read).
++    @Published public var nsURL: String { didSet { d.set(nsURL, forKey: "mglibre.nsUrl") } }
++    @Published public var nsSecret: String { didSet { d.set(nsSecret, forKey: "mglibre.nsSecret") } }
++    @Published public var nsBackupURL: String { didSet { d.set(nsBackupURL, forKey: "mglibre.nsBackupUrl") } }
++    @Published public var nsBackupSecret: String { didSet { d.set(nsBackupSecret, forKey: "mglibre.nsBackupSecret") } }
++    /// Read the site too when Loop holds the sensor but gets nothing from it for 10 minutes.
++    @Published public var nsFallback: Bool { didSet { d.set(nsFallback, forKey: "mglibre.nsFallback") } }
++    /// Keep reading the old sensor while a new one warms up.
++    @Published public var keepOldDuringWarmup: Bool { didSet { d.set(keepOldDuringWarmup, forKey: "mglibre.keepOld") } }
++    @Published public internal(set) var nsStatus = ""
++    @Published public internal(set) var overlapStatus = ""
++    public var nsConfigured: Bool { Self.baseURL(nsURL) != nil || Self.baseURL(nsBackupURL) != nil }
 +
 +    @Published public private(set) var status1 = ""
 +    @Published public private(set) var status2 = ""
@@ -444,6 +531,12 @@ index 0000000..e19406e
 +        high = d.object(forKey: "mglibre.aHigh") as? Double ?? 250
 +        noDataMin = d.object(forKey: "mglibre.aNoData") as? Int ?? 20
 +        mmol = d.object(forKey: "mglibre.mmol") as? Bool ?? true
++        nsURL = d.string(forKey: "mglibre.nsUrl") ?? ""
++        nsSecret = d.string(forKey: "mglibre.nsSecret") ?? ""
++        nsBackupURL = d.string(forKey: "mglibre.nsBackupUrl") ?? ""
++        nsBackupSecret = d.string(forKey: "mglibre.nsBackupSecret") ?? ""
++        nsFallback = d.object(forKey: "mglibre.nsFallback") as? Bool ?? true
++        keepOldDuringWarmup = d.object(forKey: "mglibre.keepOld") as? Bool ?? true
 +        if let data = try? Data(contentsOf: fileURL), let r = try? JSONDecoder().decode([MGReading].self, from: data) { readings = r }
 +        latest = readings.last
 +        if let data = d.data(forKey: "mglibre.history"), let h = try? JSONDecoder().decode([MGSensorEntry].self, from: data) { history = h }
@@ -636,11 +729,14 @@ index 0000000..e19406e
 +        sendSensorStop(site: site, url: url, secret: secret)
 +    }
 +
++    func setNSStatus(_ t: String) { onMain { self.nsStatus = t } }
++    func setOverlapStatus(_ t: String) { onMain { self.overlapStatus = t } }
++
 +    private func setStatus(_ text: String, site: Int) {
 +        if site == 2 { status2 = text } else { status1 = text }
 +    }
 +
-+    static func baseURL(_ url: String) -> URL? {
++    public static func baseURL(_ url: String) -> URL? {
 +        var address = url.trimmingCharacters(in: .whitespaces)
 +        while address.hasSuffix("/") { address.removeLast() }
 +        if !address.isEmpty, !address.lowercased().hasPrefix("http") { address = "https://" + address }
@@ -649,7 +745,7 @@ index 0000000..e19406e
 +    }
 +
 +    /// A Nightscout access token (name-0123456789abcdef) goes in the address, an API secret in the header.
-+    static func request(_ base: URL, _ path: String, query: [URLQueryItem] = [], secret rawSecret: String) -> URLRequest {
++    public static func request(_ base: URL, _ path: String, query: [URLQueryItem] = [], secret rawSecret: String) -> URLRequest {
 +        let secret = rawSecret.trimmingCharacters(in: .whitespaces)
 +        let isToken = secret.range(of: #"^\S+-[0-9a-f]{16}$"#, options: .regularExpression) != nil
 +        var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
@@ -816,6 +912,7 @@ index 0000000..e19406e
 +            llog("mglibre: sensor \(serial) released to another app")
 +            self.updateStatusDetail("Released to another app")
 +            self.notifyStateObservers()
++            self.mgPokeLoop()
 +        }
 +    }
 +
@@ -826,6 +923,7 @@ index 0000000..e19406e
 +            MGLibre.shared.setReleased(serial, false)
 +            self.updateStatusDetail(nil)
 +            self.mgReconnectNow()
++            self.mgPokeLoop()
 +        }
 +    }
 +
@@ -1021,11 +1119,329 @@ index 0000000..e19406e
 +            self.lastReconnectAttemptStartedAt = nil
 +            self.mgLastConnectRequestAt = nil
 +            self.scheduleReconnect()
++            self.mgPokeLoop()
 +        }
 +    }
 +}
++
++
++// MARK: - Glucose from a Nightscout-style site (when Loop doesn't hold the sensor)
++
++extension LibreLoopCGMManager {
++    /// Loop reads glucose from the site instead of the sensor: the sensor is handed to another
++    /// app, there is no sensor, or (with the fallback on) the sensor has been silent 10 minutes.
++    public var mgNightscoutMode: Bool {
++        guard MGLibre.shared.nsConfigured else { return false }
++        if state.sensorSerial == nil || mgReleased { return true }
++        if let o = mgOverlap, o.isRecent { return false }
++        guard MGLibre.shared.nsFallback else { return false }
++        guard let last = state.latestReadingTimestamp ?? state.lastPairedAt else { return false }
++        return Date().timeIntervalSince(last) > 600
++    }
++
++    public var mgSourceText: String {
++        if mgNightscoutMode {
++            if mgReleased { return "Nightscout (sensor handed to another app)" }
++            if state.sensorSerial == nil { return "Nightscout (no sensor in Loop)" }
++            return "Nightscout (no reading from the sensor for 10 min)"
++        }
++        if let o = mgOverlap { return "Old sensor \(o.old.serial) while the new one warms up" }
++        return "Sensor (Bluetooth)"
++    }
++
++    /// Fetches the readings newer than what Loop has, from the site (backup site if it fails).
++    func mgFetchNightscout(_ completion: @escaping (CGMReadingResult) -> Void) {
++        let mg = MGLibre.shared
++        let sites = [(mg.nsURL, mg.nsSecret), (mg.nsBackupURL, mg.nsBackupSecret)].compactMap { u, s in
++            MGLibre.baseURL(u).map { ($0, s) }
++        }
++        guard !sites.isEmpty else { completion(.noData); return }
++        let since = max(mgNSLastDate ?? .distantPast, state.latestReadingTimestamp ?? .distantPast,
++                        Date().addingTimeInterval(-24 * 3600))
++        func attempt(_ i: Int) {
++            guard i < sites.count else { completion(.noData); return }
++            let (base, secret) = sites[i]
++            var req = MGLibre.request(base, "api/v1/entries/sgv.json", query: [
++                URLQueryItem(name: "count", value: "300"),
++                URLQueryItem(name: "find[date][$gt]", value: String(Int64(since.timeIntervalSince1970 * 1000))),
++            ], secret: secret)
++            req.timeoutInterval = 20
++            URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
++                guard let self else { return }
++                let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
++                guard code == 200, let data,
++                      let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
++                    let why = err?.localizedDescription ?? "HTTP \(code)"
++                    llog("mglibre nightscout: \(base.host ?? "") failed: \(why)")
++                    MGLibre.shared.setNSStatus("\(base.host ?? "site"): \(why)")
++                    attempt(i + 1)
++                    return
++                }
++                var samples: [NewGlucoseSample] = []
++                var newest = since
++                for e in list {
++                    guard let sgv = (e["sgv"] as? NSNumber)?.doubleValue ?? Double(e["sgv"] as? String ?? ""), sgv >= 20,
++                          let ms = (e["date"] as? NSNumber)?.doubleValue else { continue }
++                    let date = Date(timeIntervalSince1970: ms / 1000)
++                    guard date > since, date <= Date().addingTimeInterval(120) else { continue }
++                    newest = max(newest, date)
++                    let trend: GlucoseTrend?
++                    switch e["direction"] as? String {
++                    case "DoubleUp", "TripleUp": trend = .upUpUp
++                    case "SingleUp": trend = .upUp
++                    case "FortyFiveUp": trend = .up
++                    case "Flat": trend = .flat
++                    case "FortyFiveDown": trend = .down
++                    case "SingleDown": trend = .downDown
++                    case "DoubleDown", "TripleDown": trend = .downDownDown
++                    default: trend = nil
++                    }
++                    samples.append(NewGlucoseSample(
++                        date: date,
++                        quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: sgv),
++                        condition: nil, trend: trend, trendRate: nil,
++                        isDisplayOnly: false, wasUserEntered: false,
++                        syncIdentifier: "mglibre-ns-\(Int64(ms))", syncVersion: 1,
++                        device: HKDevice(name: "MG Libre (Nightscout)", manufacturer: nil, model: nil, hardwareVersion: nil,
++                                         firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil)))
++                }
++                samples.sort { $0.date < $1.date }
++                DispatchQueue.main.async { self.mgNSLastDate = newest }
++                let last = samples.last.map { $0.date.formatted(date: .omitted, time: .shortened) } ?? "nothing new"
++                MGLibre.shared.setNSStatus("OK at \(Date().formatted(date: .omitted, time: .shortened)) from \(base.host ?? "site"): \(samples.count) new, last \(last)")
++                if !samples.isEmpty { llog("mglibre nightscout: \(samples.count) reading(s) from \(base.host ?? "")") }
++                completion(samples.isEmpty ? .noData : .newData(samples))
++            }.resume()
++        }
++        attempt(0)
++    }
++
++    /// Tells Loop at once (a hand-over changes where glucose comes from and the pump heartbeat).
++    func mgPokeLoop() {
++        delegateQueue?.async { [weak self] in
++            guard let self else { return }
++            self.cgmManagerDelegate?.cgmManager(self, hasNew: .noData)
++        }
++    }
++}
++
++// MARK: - Old sensor read while a new one warms up
++
++/// Keeps reading the previous sensor while a new one warms up (about 60 minutes, no readings),
++/// so there is no gap. Ends when the new sensor's first usable reading arrives, when the old sensor
++/// stops (expired / failed), or after 4 hours at most. Survives an app restart.
++final class MGOverlap {
++    struct Old: Codable {
++        let serial: String
++        let blePIN: Data
++        let peripheralID: UUID?
++        let bleAddress: String?
++        let product: String
++        let since: Date
++    }
++
++    static let maxDuration: TimeInterval = 4 * 3600
++    let old: Old
++    weak var manager: LibreLoopCGMManager?
++    private(set) var lastReadingAt: Date?
++    private var monitor: LibreLoopSensorMonitor?
++    private var attempt: Task<Void, Never>?
++    private var stopped = false
++    var lastForwardedAt: Date?
++
++    init(old: Old, manager: LibreLoopCGMManager) {
++        self.old = old
++        self.manager = manager
++    }
++
++    var isConnected: Bool { monitor != nil }
++    /// Had a reading in the last 10 minutes (or is still starting).
++    var isRecent: Bool { Date().timeIntervalSince(lastReadingAt ?? old.since) < 600 }
++
++    static func load() -> Old? {
++        guard let data = UserDefaults.standard.data(forKey: "mglibre.overlap"),
++              let o = try? JSONDecoder().decode(Old.self, from: data),
++              Date().timeIntervalSince(o.since) < maxDuration else { return nil }
++        return o
++    }
++
++    func save() {
++        if let data = try? JSONEncoder().encode(old) { UserDefaults.standard.set(data, forKey: "mglibre.overlap") }
++    }
++
++    func start() {
++        save()
++        MGLibre.shared.setOverlapStatus("Connecting to the old sensor \(old.serial)…")
++        if monitor == nil { retry(after: 2) }
++    }
++
++    func stop() {
++        stopped = true
++        attempt?.cancel()
++        attempt = nil
++        monitor?.stop()
++        monitor = nil
++        UserDefaults.standard.removeObject(forKey: "mglibre.overlap")
++        if let m = manager, let id = old.peripheralID, let p = m.scanner.retrievePeripherals(withIdentifiers: [id]).first {
++            m.scanner.cancelConnection(p)
++        }
++    }
++
++    func bluetoothEvent() {
++        if monitor == nil { retry(after: 2) }
++    }
++
++    func noteReading(_ date: Date) { lastReadingAt = date }
++
++    private func adopt(_ m: LibreLoopSensorMonitor) {
++        monitor = m
++        MGLibre.shared.setOverlapStatus("Reading the old sensor \(old.serial) while the new one warms up")
++        m.setHandlers(
++            onReading: { [weak self] s in DispatchQueue.main.async { self?.manager?.mgOverlapReading(s) } },
++            onDisconnect: { [weak self, weak m] in
++                DispatchQueue.main.async {
++                    guard let self, let m, self.monitor === m else { return }
++                    llog("overlap: old sensor \(self.old.serial) disconnected; reconnecting")
++                    m.stop()
++                    self.monitor = nil
++                    self.retry(after: 5)
++                }
++            },
++            onPatchStatus: { [weak self] s in DispatchQueue.main.async { self?.manager?.mgOverlapPatchStatus(s) } }
++        )
++        m.start()
++    }
++
++    private func retry(after seconds: Double) {
++        guard !stopped, attempt == nil else { return }
++        attempt = Task { [weak self] in
++            if seconds > 0 { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
++            guard let self, !self.stopped, !Task.isCancelled else { return }
++            await self.reconnectOnce()
++            await MainActor.run {
++                self.attempt = nil
++                if self.monitor == nil, !self.stopped { self.retry(after: 30) }
++            }
++        }
++    }
++
++    private func reconnectOnce() async {
++        guard let m = manager else { return }
++        let keys = try? LibreLoopKeychain.load(forSensorSerial: old.serial)
++        llog("overlap: connecting to old sensor \(old.serial)")
++        do {
++            let outcome = try await LibreLoopPairingService().reconnect(
++                scanner: m.scanner, blePIN: old.blePIN, phase5RawKey: keys?.phase5RawKey,
++                appIdentity: keys?.appIdentity, expectedPeripheralID: old.peripheralID, bleAddress: old.bleAddress, scanTimeout: 60)
++            if let k = keys {
++                try? LibreLoopKeychain.save(.init(kEnc: outcome.kEnc, ivEnc: outcome.ivEnc,
++                                                  phase5RawKey: outcome.phase5RawKey ?? k.phase5RawKey,
++                                                  receiverID: k.receiverID,
++                                                  appIdentity: outcome.phase5RawKey == nil ? k.appIdentity : nil),
++                                            forSensorSerial: old.serial)
++            }
++            guard !stopped else { outcome.monitor.stop(); return }
++            llog("overlap: old sensor connected")
++            await MainActor.run { self.adopt(outcome.monitor) }
++        } catch {
++            llog("overlap: old sensor connect failed: \(error)")
++            MGLibre.shared.setOverlapStatus("Old sensor \(old.serial): not connected yet (retrying)")
++        }
++    }
++}
++
++extension LibreLoopCGMManager {
++    /// Replacing the sensor: when "Keep reading the old sensor during warm-up" is on and the old one
++    /// still works, it keeps being read (and sent to Loop) until the new one gives readings.
++    public func mgDiscardForReplacement() {
++        let s = state
++        let keep = MGLibre.shared.keepOldDuringWarmup && !mgReleased && !s.sensorNeedsReplacement
++        if keep, let serial = s.sensorSerial, let pin = s.blePIN,
++           (try? LibreLoopKeychain.load(forSensorSerial: serial)) != nil,
++           let last = s.latestReadingTimestamp, Date().timeIntervalSince(last) < 1800 {
++            let old = MGOverlap.Old(serial: serial, blePIN: pin, peripheralID: s.peripheralID, bleAddress: s.bleAddress,
++                                    product: s.sensorModel ?? "Libre 3", since: Date())
++            mgOverlap?.stop()
++            discardSensor()
++            let o = MGOverlap(old: old, manager: self)
++            mgOverlap = o
++            o.start()
++            MGLibre.shared.log(serial, "Kept reading while the new sensor warms up")
++            llog("overlap: keeping sensor \(serial) while the new one warms up")
++        } else {
++            discardSensor()
++        }
++    }
++
++    /// After a restart: carry on reading the old sensor if an overlap was running.
++    func mgResumeOverlap() {
++        guard mgOverlap == nil, let old = MGOverlap.load(), old.serial != state.sensorSerial else { return }
++        let o = MGOverlap(old: old, manager: self)
++        mgOverlap = o
++        o.start()
++    }
++
++    public func mgEndOverlap(_ why: String) {
++        guard let o = mgOverlap else { return }
++        llog("overlap: ended (\(why))")
++        MGLibre.shared.log(o.old.serial, "Stopped reading: \(why)")
++        MGLibre.shared.sensorEnded(o.old.serial, reason: "Replaced (\(why))")
++        MGLibre.shared.setOverlapStatus("")
++        o.stop()
++        mgOverlap = nil
++        notifyStateObservers()
++    }
++
++    public var mgOverlapText: String? {
++        guard let o = mgOverlap else { return nil }
++        let since = o.lastReadingAt.map { "last reading \($0.formatted(date: .omitted, time: .shortened))" } ?? "connecting"
++        return "Old sensor \(o.old.serial): \(o.isConnected ? "connected" : "not connected"), \(since)"
++    }
++
++    func mgOverlapReading(_ s: LibreLoopGlucoseSample) {
++        guard let o = mgOverlap, !s.hasBlockingIssue, s.isActionable else { return }
++        if Date().timeIntervalSince(o.old.since) > MGOverlap.maxDuration { mgEndOverlap("4 hours of overlap reached"); return }
++        o.noteReading(s.date)
++        MGLibre.shared.add([MGReading(date: s.date, mgdl: s.valueMgDL, trend: MGLibre.trend(s.trend), lifeCount: s.lifeCount)])
++        if !state.experimentalMinuteByMinuteForwarding, let last = o.lastForwardedAt, s.date.timeIntervalSince(last) < 270 { return }
++        o.lastForwardedAt = s.date
++        let sample = NewGlucoseSample(
++            date: s.date,
++            quantity: HKQuantity(unit: .milligramsPerDeciliter, doubleValue: s.valueMgDL),
++            condition: nil,
++            trend: Self.mapTrend(s.trend),
++            trendRate: s.rateOfChangeMgDLPerMinute.map { HKQuantity(unit: .milligramsPerDeciliterPerMinute, doubleValue: $0) },
++            isDisplayOnly: false, wasUserEntered: false,
++            syncIdentifier: "libreloop-\(o.old.serial)-\(s.lifeCount)", syncVersion: 1,
++            device: HKDevice(name: "FreeStyle \(o.old.product)", manufacturer: "Abbott", model: o.old.product, hardwareVersion: nil,
++                             firmwareVersion: nil, softwareVersion: nil, localIdentifier: o.old.serial, udiDeviceIdentifier: nil))
++        llog("overlap: old sensor glucose \(Int(s.valueMgDL)) mg/dL forwarded to Loop")
++        delegateQueue?.async { [weak self] in
++            guard let self else { return }
++            self.cgmManagerDelegate?.cgmManager(self, hasNew: .newData([sample]))
++        }
++    }
++
++    func mgOverlapPatchStatus(_ s: PatchStatus) {
++        guard mgOverlap != nil, [3, 5, 6, 8].contains(Int(s.patchState)) else { return }
++        mgEndOverlap("the old sensor stopped")
++    }
++}
+diff --git a/LibreLoopPlugin/Info.plist b/LibreLoopPlugin/Info.plist
+index 637994f..d84a9e8 100644
+--- a/LibreLoopPlugin/Info.plist
++++ b/LibreLoopPlugin/Info.plist
+@@ -23,7 +23,7 @@
+ 	<key>NSPrincipalClass</key>
+ 	<string>LibreLoopPlugin</string>
+ 	<key>com.loopkit.Loop.CGMManagerDisplayName</key>
+-	<string>FreeStyle Libre 3 / 3+</string>
++	<string>MG Libre · FreeStyle Libre 3 / 3+</string>
+ 	<key>com.loopkit.Loop.CGMManagerIdentifier</key>
+ 	<string>LibreLoopCGMManager</string>
+ 	<key>com.loopkit.Loop.DeviceManufacturer</key>
 diff --git a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
-index d00eaf0..ef47cc8 100644
+index d00eaf0..333e696 100644
 --- a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
 +++ b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
 @@ -45,13 +45,42 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
@@ -1072,6 +1488,15 @@ index d00eaf0..ef47cc8 100644
      private func applySensorViewController() -> UIViewController {
          let view = LibreLoopApplySensorView(
              onNext: { [weak self] in self?.pushScanSensorView() },
+@@ -190,7 +219,7 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
+     private func startReplacementPairing() {
+         guard let manager = cgmManager else { return }
+         isReplacing = true
+-        manager.discardSensor()
++        manager.mgDiscardForReplacement()
+         pushReplacementApplyView()
+     }
+ 
 diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
 index 56e91c7..91fbf36 100644
 --- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
@@ -1095,10 +1520,10 @@ index 56e91c7..91fbf36 100644
      @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
 diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
 new file mode 100644
-index 0000000..1c52ce7
+index 0000000..127ce07
 --- /dev/null
 +++ b/LibreLoopUI/Views/MGLibreViews.swift
-@@ -0,0 +1,392 @@
+@@ -0,0 +1,464 @@
 +// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
 +// Extra upload sites, Alarms.
 +import SwiftUI
@@ -1116,6 +1541,10 @@ index 0000000..1c52ce7
 +            NavigationLink { MGLibreActionsView(cgmManager: cgmManager, replaceSensor: replaceSensor) } label: {
 +                row("hand.tap", "Actions", cgmManager.mgReleased ? "Sensor handed to another app" : "Replace, recover, hand over, reconnect, snooze…",
 +                    tint: cgmManager.mgReleased ? .orange : nil)
++            }
++            NavigationLink { MGLibreSourceView(cgmManager: cgmManager) } label: {
++                row("arrow.triangle.branch", "Glucose source", cgmManager.mgOverlapText ?? cgmManager.mgSourceText,
++                    tint: cgmManager.mgNightscoutMode ? .orange : nil)
 +            }
 +            NavigationLink { MGLibreHistoryView() } label: {
 +                row("clock.arrow.circlepath", "Sensor history", mg.history.last.map { "\($0.product) \($0.serial) · \($0.statusText)" } ?? "No sensor yet")
@@ -1489,5 +1918,73 @@ index 0000000..1c52ce7
 +        .navigationTitle("MG Libre")
 +        .navigationBarTitleDisplayMode(.inline)
 +        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
++    }
++}
++
++// MARK: - Glucose source (sensor or Nightscout) and warm-up overlap
++
++struct MGLibreSourceView: View {
++    let cgmManager: LibreLoopCGMManager
++    @ObservedObject private var mg = MGLibre.shared
++    @State private var testing = ""
++
++    var body: some View {
++        Form {
++            Section {
++                LabeledContent("Now", value: cgmManager.mgSourceText)
++                if let o = cgmManager.mgOverlapText { Text(o).font(.footnote) }
++                if !mg.nsStatus.isEmpty { Text("Site: \(mg.nsStatus)").font(.footnote).foregroundStyle(.secondary) }
++            } header: { Text("Glucose source") }
++            Section {
++                TextField("Site URL (Nightscout or bg.inforap.com)", text: $mg.nsURL)
++                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
++                MGRevealableField(title: "API secret or token (read)", text: $mg.nsSecret)
++            } header: { Text("Nightscout") } footer: {
++                Text("When Loop doesn't hold the sensor (handed to MG Libre Reader, or no sensor), Loop reads glucose from this site, like the Nightscout CGM, and doesn't upload it back. When it takes the sensor again, it reads the sensor directly. Nothing to change in Loop's CGM.")
++            }
++            Section {
++                TextField("Backup site URL (optional)", text: $mg.nsBackupURL)
++                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
++                MGRevealableField(title: "API secret or token (read)", text: $mg.nsBackupSecret)
++            } header: { Text("Backup site") } footer: {
++                Text("Used when the site above doesn't answer.")
++            }
++            Section {
++                Toggle("Use the site when the sensor is silent", isOn: $mg.nsFallback)
++            } footer: {
++                Text("If Loop holds the sensor but gets no reading from it for 10 minutes, it reads the site until the sensor is back. (Only helps when something else uploads there, such as MG Libre Reader or another reader.)")
++            }
++            Section {
++                Button(testing.isEmpty ? "Test the site" : testing) { test() }
++            }
++            Section {
++                Toggle("Keep reading the old sensor during warm-up", isOn: $mg.keepOldDuringWarmup)
++                if let o = cgmManager.mgOverlapText {
++                    Text(o).font(.footnote)
++                    Button("Stop reading the old sensor", role: .destructive) { cgmManager.mgEndOverlap("stopped by hand") }
++                }
++            } header: { Text("New sensor") } footer: {
++                Text("With Replace sensor, the sensor you are wearing keeps giving Loop readings while the new one warms up (about 60 minutes). It is let go when the new sensor's first usable reading arrives, when the old one stops, or after 4 hours. Leave the old sensor on until then.")
++            }
++        }
++        .navigationTitle("Glucose source")
++    }
++
++    private func test() {
++        guard let base = MGLibre.baseURL(mg.nsURL) else { testing = "Enter the site URL first"; return }
++        testing = "Testing…"
++        let req = MGLibre.request(base, "api/v1/entries/sgv.json", query: [URLQueryItem(name: "count", value: "1")], secret: mg.nsSecret)
++        URLSession.shared.dataTask(with: req) { data, resp, err in
++            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
++            var text = err?.localizedDescription ?? "HTTP \(code)"
++            if code == 200, let data, let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]], let e = list.first,
++               let ms = (e["date"] as? NSNumber)?.doubleValue {
++                let d = Date(timeIntervalSince1970: ms / 1000)
++                text = "OK: last reading \(e["sgv"] ?? "?") mg/dL at \(d.formatted(date: .omitted, time: .shortened))"
++            } else if code == 401 || code == 403 {
++                text = "HTTP \(code): check the API secret or token"
++            }
++            DispatchQueue.main.async { testing = text }
++        }.resume()
 +    }
 +}

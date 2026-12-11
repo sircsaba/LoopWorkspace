@@ -14,6 +14,13 @@ In Loop › Settings › CGM (shown as "MG Libre · FreeStyle Libre 3 / 3+"), se
   directly by the reader, separately from Loop's own services: every reading (1 a minute),
   the last 24 h when turned on, catch-up after an outage, Sensor Start and Sensor Stop.
 - **Alarms**: urgent low, low, high, no reading (phone notifications from Loop).
+- **Glucose source**: a Nightscout-style site (and a backup site) Loop reads when it doesn't hold
+  the sensor (handed to MG Libre Reader, or no sensor), and optionally when the sensor has been
+  silent 10 minutes. While reading the site, Loop doesn't upload that glucose back and asks the
+  pump for its heartbeat, like the Nightscout CGM. No CGM change in Loop when handing over.
+- **New sensor**: with Replace sensor, the sensor being worn keeps giving Loop readings while
+  the new one warms up; it is let go at the new sensor's first usable reading, when it stops,
+  or after 4 hours (toggle in Glucose source).
 
 Also: connect requests are rate-limited with a 2–60 s backoff after a failed connect (the
 "Device is invalid" loop that crashed MG Libre Reader 0.1.7).
