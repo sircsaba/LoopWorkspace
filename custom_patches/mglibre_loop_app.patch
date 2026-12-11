@@ -1,0 +1,28 @@
+diff --git a/Loop/Info.plist b/Loop/Info.plist
+index 0acbff06..1c458cbf 100644
+--- a/Loop/Info.plist
++++ b/Loop/Info.plist
+@@ -140,5 +140,7 @@
+ 		<string>UIInterfaceOrientationLandscapeLeft</string>
+ 		<string>UIInterfaceOrientationLandscapeRight</string>
+ 	</array>
++	<key>MGSharedKeychainGroup</key>
++	<string>$(AppIdentifierPrefix)com.inforap.mglibre.shared</string>
+ </dict>
+ </plist>
+diff --git a/Loop/Loop.entitlements b/Loop/Loop.entitlements
+index e6a2f9b9..dfec9fc0 100644
+--- a/Loop/Loop.entitlements
++++ b/Loop/Loop.entitlements
+@@ -18,6 +18,11 @@
+ 	<true/>
+ 	<key>com.apple.developer.usernotifications.time-sensitive</key>
+ 	<true/>
++	<key>keychain-access-groups</key>
++	<array>
++		<string>$(AppIdentifierPrefix)$(MAIN_APP_BUNDLE_IDENTIFIER)</string>
++		<string>$(AppIdentifierPrefix)com.inforap.mglibre.shared</string>
++	</array>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
+ 		<string>$(APP_GROUP_IDENTIFIER)</string>

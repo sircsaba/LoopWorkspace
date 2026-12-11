@@ -147,7 +147,7 @@ index 34d6e06..29ade71 100644
              guard let self else { return }
              if self.monitor == nil, self.state.blePIN != nil {
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 8baa186..f56c62c 100644
+index 8baa186..a7eda77 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 @@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
@@ -160,7 +160,33 @@ index 8baa186..f56c62c 100644
  
          // New sensor — re-evaluate attention from scratch.
          lastSensorAttention = nil
-@@ -362,6 +365,7 @@ extension LibreLoopCGMManager {
+@@ -146,7 +149,7 @@ extension LibreLoopCGMManager {
+     /// data to a specific sensor session. Without it, Loop has no record
+     /// of when the Libre 3 session began other than inference from the
+     /// first sample timestamp.
+-    private func emitSensorStartEvent(for newState: LibreLoopCGMManagerState) {
++    func emitSensorStartEvent(for newState: LibreLoopCGMManagerState) {
+         guard let serial = newState.sensorSerial, let activatedAt = newState.activatedAt else { return }
+         let lifetime = newState.wearDurationMinutes.map { TimeInterval($0) * 60 }
+             ?? LibreLoopSensorLifecycle.activeDuration
+@@ -186,6 +189,16 @@ extension LibreLoopCGMManager {
+         }
+         self.monitor = monitor
+         self.connectedAt = Date()
++        // MG Libre: keep the peripheral ID of the live link (a sensor taken from another app
++        // may have come with none, or another app's).
++        let livePeripheralID = monitor.peripheralIdentifier
++        if state.peripheralID != livePeripheralID {
++            var s = state
++            s.peripheralID = livePeripheralID
++            setState(s)
++            scanner.registerForConnectionEvents(peripheralIDs: [livePeripheralID])
++            llog("mglibre: peripheral ID now \(livePeripheralID.uuidString)")
++        }
+         // Fresh session: hasn't streamed a reading yet. Drives the
+         // connect→no-stream livelock accounting in handleMonitorDisconnect.
+         self.currentSessionProducedData = false
+@@ -362,6 +375,7 @@ extension LibreLoopCGMManager {
          }
          if ends {
              events.append(PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: serial))
@@ -168,7 +194,7 @@ index 8baa186..f56c62c 100644
          }
  
          var updated = state
-@@ -516,6 +520,10 @@ extension LibreLoopCGMManager {
+@@ -516,6 +530,10 @@ extension LibreLoopCGMManager {
          // disconnect, not a connect→arm-fail cycle (see handleMonitorDisconnect).
          currentSessionProducedData = true
          recordSample(sample)
@@ -179,7 +205,7 @@ index 8baa186..f56c62c 100644
          // Now that we have a confirmed realtime reading, we know the
          // sensor's current lifecount and can issue a sensible-range backfill
          // request (lifecount=0 is silently ignored by the sensor).
-@@ -583,6 +591,7 @@ extension LibreLoopCGMManager {
+@@ -583,6 +601,7 @@ extension LibreLoopCGMManager {
              updated.firstReadingAt = sample.date
          }
          setState(updated)
@@ -187,7 +213,7 @@ index 8baa186..f56c62c 100644
  
          notifyStateObservers()
  
-@@ -748,6 +757,7 @@ extension LibreLoopCGMManager {
+@@ -748,6 +767,7 @@ extension LibreLoopCGMManager {
              backfillForwardedLifeCounts.insert(sample.lifeCount)
          }
          recordBackfillSamples(displaySamples)
@@ -195,7 +221,7 @@ index 8baa186..f56c62c 100644
          if !newSamples.isEmpty {
              delegateQueue?.async { [weak self] in
                  guard let self else { return }
-@@ -935,6 +945,7 @@ extension LibreLoopCGMManager {
+@@ -935,6 +955,7 @@ extension LibreLoopCGMManager {
              llog("reconnect: no saved state; not scheduling")
              return
          }
@@ -203,7 +229,7 @@ index 8baa186..f56c62c 100644
          // (Re-)arm the CB connect intent first, before any debounce.
          // We should NEVER sit "disconnected with no CB intent
          // pending" -- otherwise the peripheral returning to range
-@@ -961,7 +972,9 @@ extension LibreLoopCGMManager {
+@@ -961,7 +982,9 @@ extension LibreLoopCGMManager {
          //    .disconnected.
          if let peripheralID = state.peripheralID,
             let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
@@ -214,12 +240,82 @@ index 8baa186..f56c62c 100644
              llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
              scanner.requestConnect(peripheral)
          }
+@@ -1100,7 +1123,8 @@ extension LibreLoopCGMManager {
+                 blePIN: blePIN,
+                 phase5RawKey: cachedPhase5,
+                 appIdentity: cachedKeys?.appIdentity,
+-                expectedPeripheralID: expectedPeripheral
++                expectedPeripheralID: expectedPeripheral,
++                bleAddress: state.bleAddress
+             ) { [weak self] stage in
+                 llog("reconnect stage: \(String(describing: stage))")
+                 self?.updateStatusDetail(Self.statusText(for: stage))
+diff --git a/LibreLoop/Pairing/LibreLoopPairingService.swift b/LibreLoop/Pairing/LibreLoopPairingService.swift
+index 7643573..8ec18fa 100644
+--- a/LibreLoop/Pairing/LibreLoopPairingService.swift
++++ b/LibreLoop/Pairing/LibreLoopPairingService.swift
+@@ -117,6 +117,7 @@ public final class LibreLoopPairingService {
+         phase5RawKey: Data? = nil,
+         appIdentity: String? = nil,
+         expectedPeripheralID: UUID? = nil,
++        bleAddress: String? = nil,
+         scanTimeout: TimeInterval = 120,
+         onStage: @Sendable @escaping (Stage) -> Void = { _ in }
+     ) async throws -> ReconnectOutcome {
+@@ -159,6 +160,7 @@ public final class LibreLoopPairingService {
+             peripheral = try await Self.scanForPeripheralNG(
+                 scanner: scanner,
+                 matching: expectedPeripheralID,
++                name: bleAddress,
+                 timeout: scanTimeout
+             )
+         }
+@@ -567,16 +569,25 @@ public final class LibreLoopPairingService {
+     static func scanForPeripheralNG(
+         scanner: SensorScannerNG,
+         matching expectedID: UUID?,
++        name bleAddress: String? = nil,
+         timeout: TimeInterval
+     ) async throws -> CBPeripheral {
+         scanner.startScan()
+         defer { scanner.stopScan() }
++        // MG Libre: with no known peripheral ID (a sensor taken from another app), match the
++        // sensor's advertised name (its BLE address) so another sensor nearby can't win.
++        let expectedName = bleAddress?.replacingOccurrences(of: ":", with: "").uppercased()
+         let discovered: DiscoveredSensor = try await withEventStream(
+             scanner: scanner,
+             timeout: timeout,
+             timeoutError: Failure.bleNoSensorDiscovered
+         ) { event in
+-            if case .didDiscover(let d) = event, expectedID == nil || d.id == expectedID {
++            if case .didDiscover(let d) = event {
++                if let expectedID { return d.id == expectedID ? .done(d) : .continue }
++                if let expectedName {
++                    let name = d.advertisementData[CBAdvertisementDataLocalNameKey] ?? d.name
++                    return name?.uppercased() == expectedName ? .done(d) : .continue
++                }
+                 return .done(d)
+             }
+             return .continue
+diff --git a/LibreLoop/Sensor/LibreLoopSensorMonitor.swift b/LibreLoop/Sensor/LibreLoopSensorMonitor.swift
+index d6cd42e..c44236b 100644
+--- a/LibreLoop/Sensor/LibreLoopSensorMonitor.swift
++++ b/LibreLoop/Sensor/LibreLoopSensorMonitor.swift
+@@ -61,6 +61,8 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
+     public typealias RawReadHandler = @Sendable (LibreLoopStreamReadRecord) -> Void
+ 
+     private let session: SensorSession
++    /// MG Libre: the CBPeripheral identifier of this live link.
++    public var peripheralIdentifier: UUID { session.peripheral.identifier }
+     // Held strongly so the underlying CBCentralManager survives past pairing.
+     // SensorScannerNG owns the central manager + a [UUID: SensorSession] strong
+     // map; dropping it tears the BLE connection down.
 diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
 new file mode 100644
-index 0000000..13f9817
+index 0000000..e19406e
 --- /dev/null
 +++ b/LibreLoop/Sensor/MGLibre.swift
-@@ -0,0 +1,545 @@
+@@ -0,0 +1,708 @@
 +// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
 +// of LibreLoop (which reads the sensor and gives Loop every reading).
 +//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
@@ -765,6 +861,217 @@ index 0000000..13f9817
 +                              expectedEnd: end, receiverID: mgReceiverIDHex, paired: paired, takenOver: takenOver)
 +    }
 +}
++
++// MARK: - Hand-over with the MG Libre Reader app (shared keychain group, same phone)
++
++/// Everything needed to read a running sensor without a new NFC scan. Written by the app that
++/// lets go of the sensor, read by the one that takes it. Same JSON in MG Libre Reader.
++public struct MGHandover: Codable {
++    public var serial: String
++    public var receiverID: UInt32
++    public var blePIN: Data
++    public var bleAddress: String?
++    public var peripheralID: UUID?
++    public var activatedAt: Date?
++    public var wearMinutes: Int?
++    public var warmupMinutes: Int?
++    public var generation: UInt16?
++    public var firmware: String?
++    public var lastHistoricalLifeCount: UInt16?
++    public var kEnc: Data
++    public var ivEnc: Data
++    public var phase5RawKey: Data?
++    public var appIdentity: String?
++    /// "loop" or "mglibre": the app meant to take the sensor.
++    public var to: String
++    public var from: String
++    public var at: Date
++
++    public var product: String { generation == 1 ? "Libre 3 Plus" : "Libre 3" }
++}
++
++public enum MGSharedKeychain {
++    static let service = "com.inforap.mglibre.handover"
++    static let account = "sensor"
++
++    /// "TEAMID.com.inforap.mglibre.shared", from the app's Info.plist (nil: sharing not set up).
++    public static var group: String? {
++        guard let g = Bundle.main.object(forInfoDictionaryKey: "MGSharedKeychainGroup") as? String,
++              !g.isEmpty, !g.hasPrefix("$(") else { return nil }
++        return g
++    }
++
++    private static func query() -> [String: Any]? {
++        guard let group else { return nil }
++        return [kSecClass as String: kSecClassGenericPassword,
++                kSecAttrService as String: service,
++                kSecAttrAccount as String: account,
++                kSecAttrAccessGroup as String: group]
++    }
++
++    public static func read() -> MGHandover? {
++        guard var q = query() else { return nil }
++        q[kSecReturnData as String] = true
++        q[kSecMatchLimit as String] = kSecMatchLimitOne
++        var out: CFTypeRef?
++        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
++        return try? JSONDecoder().decode(MGHandover.self, from: data)
++    }
++
++    @discardableResult
++    public static func write(_ h: MGHandover) -> Bool {
++        guard let q = query(), let data = try? JSONEncoder().encode(h) else { return false }
++        SecItemDelete(q as CFDictionary)
++        var add = q
++        add[kSecValueData as String] = data
++        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
++        let st = SecItemAdd(add as CFDictionary, nil)
++        llog("mglibre handover: write to=\(h.to) serial=\(h.serial) status=\(st)")
++        return st == errSecSuccess
++    }
++
++    public static func clear() {
++        guard let q = query() else { return }
++        SecItemDelete(q as CFDictionary)
++    }
++
++    /// A sensor handed to Loop by MG Libre Reader in the last 7 days, not taken yet.
++    public static var forLoop: MGHandover? {
++        guard let h = read(), h.to == "loop", Date().timeIntervalSince(h.at) < 7 * 86400 else { return nil }
++        return h
++    }
++}
++
++extension LibreLoopCGMManager {
++    /// A sensor MG Libre Reader handed to Loop, ready to take (not the one Loop is reading).
++    public var mgHandoverFromApp: MGHandover? {
++        guard let h = MGSharedKeychain.forLoop else { return nil }
++        if h.serial == state.sensorSerial, !mgReleased, monitor != nil { return nil }
++        return h
++    }
++
++    public static var mgSharingAvailable: Bool { MGSharedKeychain.group != nil }
++
++    /// Lets go of the sensor and leaves everything MG Libre Reader needs to read it at once.
++    @discardableResult
++    public func mgHandToMGLibre() -> Bool {
++        guard let serial = state.sensorSerial, let pin = state.blePIN,
++              let rid = Self.receiverIDFromState(state.receiverID) ?? LibreLoopKeychain.loadAppReceiverID(),
++              let keys = try? LibreLoopKeychain.load(forSensorSerial: serial) else { return false }
++        let h = MGHandover(serial: serial, receiverID: rid, blePIN: pin, bleAddress: state.bleAddress, peripheralID: state.peripheralID,
++                           activatedAt: state.activatedAt, wearMinutes: state.wearDurationMinutes, warmupMinutes: state.warmupDurationMinutes,
++                           generation: state.generation, firmware: state.firmwareVersion, lastHistoricalLifeCount: state.lastHistoricalLifeCount,
++                           kEnc: keys.kEnc, ivEnc: keys.ivEnc, phase5RawKey: keys.phase5RawKey, appIdentity: keys.appIdentity,
++                           to: "mglibre", from: "loop", at: Date())
++        guard MGSharedKeychain.write(h) else { return false }
++        mgRelease()
++        MGLibre.shared.log(serial, "Handed to MG Libre Reader")
++        return true
++    }
++
++    /// Takes the sensor MG Libre Reader handed over: no NFC scan, same keys, readings resume.
++    public func mgTakeFromMGLibre() throws {
++        guard let h = MGSharedKeychain.forLoop else {
++            throw NSError(domain: "MGLibre", code: 1, userInfo: [NSLocalizedDescriptionKey: "No sensor was handed over by MG Libre Reader. In MG Libre Reader: Settings › Actions › Hand the sensor to Loop."])
++        }
++        cancelReconnect()
++        monitor?.stop()
++        monitor = nil
++        try LibreLoopKeychain.save(
++            LibreLoopKeychain.SessionKeys(kEnc: h.kEnc, ivEnc: h.ivEnc, phase5RawKey: h.phase5RawKey,
++                                          receiverID: h.receiverID, appIdentity: h.appIdentity),
++            forSensorSerial: h.serial)
++        var s = state
++        let newSensor = s.sensorSerial != h.serial
++        s.sensorSerial = h.serial
++        s.receiverID = withUnsafeBytes(of: h.receiverID.littleEndian) { Data($0) }
++        s.blePIN = h.blePIN
++        s.bleAddress = h.bleAddress
++        // Another app's peripheral ID may be unknown here: then reconnect finds the sensor by its name.
++        s.peripheralID = h.peripheralID.flatMap { id in scanner.retrievePeripherals(withIdentifiers: [id]).isEmpty ? nil : id }
++        s.activatedAt = h.activatedAt
++        if let w = h.wearMinutes, w > 0 { s.wearDurationMinutes = w }
++        if let w = h.warmupMinutes, w > 0 { s.warmupDurationMinutes = w }
++        if let g = h.generation { s.generation = g }
++        if let f = h.firmware { s.firmwareVersion = f }
++        if newSensor || (s.lastHistoricalLifeCount ?? 0) < (h.lastHistoricalLifeCount ?? 0) { s.lastHistoricalLifeCount = h.lastHistoricalLifeCount }
++        s.lastPairedAt = Date()
++        if newSensor {
++            s.latestSample = nil
++            s.recentSamples = []
++            s.latestReadingTimestamp = nil
++            s.firstReadingAt = nil
++            s.sensorNeedsReplacement = false
++            s.sensorEndedNormally = false
++            s.sensorEndRecorded = false
++            s.reportedSensorIssue = nil
++            s.alertedSensorEvent = nil
++        }
++        setState(s)
++        MGLibre.shared.setReleased(h.serial, false)
++        var taken = h
++        taken.to = "taken-by-loop"
++        MGSharedKeychain.write(taken)
++        mgNoteSensor(paired: true, takenOver: true)
++        MGLibre.shared.log(h.serial, "Taken from MG Libre Reader (no scan)")
++        if newSensor { emitSensorStartEvent(for: s) }
++        llog("mglibre handover: took sensor \(h.serial) from MG Libre Reader")
++        DispatchQueue.main.async {
++            if let id = self.state.peripheralID { self.scanner.registerForConnectionEvents(peripheralIDs: [id]) }
++            self.lastReconnectAttemptStartedAt = nil
++            self.mgLastConnectRequestAt = nil
++            self.scheduleReconnect()
++        }
++    }
++}
+diff --git a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
+index d00eaf0..ef47cc8 100644
+--- a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
++++ b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
+@@ -45,13 +45,42 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
+         let view = LibreLoopRuntimeTablesView(
+             onFinished: { [weak self] in
+                 guard let self else { return }
+-                self.setViewControllers([self.applySensorViewController()], animated: false)
++                if let h = MGSharedKeychain.forLoop {
++                    self.setViewControllers([self.takeOverViewController(h)], animated: false)
++                } else {
++                    self.setViewControllers([self.applySensorViewController()], animated: false)
++                }
+             },
+             onCancel: { [weak self] in self?.cancelOnboarding() }
+         )
+         return DismissibleHostingController(content: view, colorPalette: colorPalette)
+     }
+ 
++    /// MG Libre: a sensor handed over by the MG Libre Reader app, taken without a scan.
++    private func takeOverViewController(_ h: MGHandover, error: String? = nil) -> UIViewController {
++        let view = MGLibreTakeOverSetupView(
++            handover: h,
++            onTake: { [weak self] in
++                guard let self else { return }
++                let manager = LibreLoopCGMManager()
++                do {
++                    try manager.mgTakeFromMGLibre()
++                    self.cgmManager = manager
++                    self.completeSetupWithExistingManager()
++                } catch {
++                    self.setViewControllers([self.takeOverViewController(h, error: error.localizedDescription)], animated: false)
++                }
++            },
++            onOther: { [weak self] in
++                guard let self else { return }
++                self.setViewControllers([self.applySensorViewController()], animated: true)
++            },
++            onCancel: { [weak self] in self?.cancelOnboarding() },
++            takeError: error
++        )
++        return DismissibleHostingController(content: view, colorPalette: colorPalette)
++    }
++
+     private func applySensorViewController() -> UIViewController {
+         let view = LibreLoopApplySensorView(
+             onNext: { [weak self] in self?.pushScanSensorView() },
 diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
 index 56e91c7..91fbf36 100644
 --- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
@@ -788,10 +1095,10 @@ index 56e91c7..91fbf36 100644
      @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
 diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
 new file mode 100644
-index 0000000..3f54ad0
+index 0000000..1c52ce7
 --- /dev/null
 +++ b/LibreLoopUI/Views/MGLibreViews.swift
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,392 @@
 +// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
 +// Extra upload sites, Alarms.
 +import SwiftUI
@@ -864,6 +1171,13 @@ index 0000000..3f54ad0
 +                                icon: "arrow.clockwise.circle.fill", tint: .teal) {
 +                        replaceSensor()
 +                    }
++                    if let h = cgmManager.mgHandoverFromApp {
++                        MGBigButton("Take the sensor from MG Libre Reader", detail: "\(h.product) \(h.serial), handed over \(h.at.formatted(date: .omitted, time: .shortened)): no scan needed",
++                                    icon: "arrow.down.circle.fill", tint: .green) {
++                            do { try cgmManager.mgTakeFromMGLibre(); released = false; note = "Sensor taken. Connecting…" }
++                            catch { note = error.localizedDescription }
++                        }
++                    }
 +                    if cgmManager.state.sensorSerial != nil {
 +                        if released {
 +                            MGBigButton("Take the sensor back", detail: "Loop reads it again. If another app scanned it meanwhile, use Recover existing sensor instead.",
@@ -928,9 +1242,17 @@ index 0000000..3f54ad0
 +            Text("Loop stops reading the current sensor and starts pairing a new one.")
 +        }
 +        .confirmationDialog("Hand the sensor to another app?", isPresented: $confirmRelease, titleVisibility: .visible) {
-+            Button("Hand it over", role: .destructive) { cgmManager.mgRelease(); released = true; note = "Released. Loop gets no glucose from it until you take it back." }
++            Button("Hand it over", role: .destructive) {
++                if cgmManager.mgHandToMGLibre() {
++                    note = "Handed over. In MG Libre Reader: Settings › Actions › Take the sensor from Loop."
++                } else {
++                    cgmManager.mgRelease()
++                    note = "Released. In MG Libre Reader: Actions › Recover existing sensor with Receiver ID \(cgmManager.mgReceiverIDHex ?? "-")."
++                }
++                released = true
++            }
 +        } message: {
-+            Text("Loop stops reading the sensor and gets no glucose from it. In MG Libre Reader: Settings › Actions › Recover existing sensor, with Receiver ID \(cgmManager.mgReceiverIDHex ?? "-"). Set Loop's glucose source back to Nightscout if Loop should keep looping.")
++            Text("Loop stops reading the sensor and gets no glucose from it. In MG Libre Reader: Settings › Actions › Take the sensor from Loop (no scan). Then set Loop's CGM back to Nightscout if Loop should keep looping.")
 +        }
 +        .confirmationDialog("Delete this sensor?", isPresented: $confirmDelete, titleVisibility: .visible) {
 +            Button("Delete sensor", role: .destructive) { cgmManager.mgDeleteSensor(); note = "Sensor removed." }
@@ -1125,5 +1447,47 @@ index 0000000..3f54ad0
 +            }
 +        }
 +        .navigationTitle("Alarms")
++    }
++}
++
++// MARK: - Setup: take the sensor MG Libre Reader handed over
++
++struct MGLibreTakeOverSetupView: View {
++    let handover: MGHandover
++    let onTake: () -> Void
++    let onOther: () -> Void
++    let onCancel: () -> Void
++    var takeError: String? = nil
++
++    var body: some View {
++        VStack(spacing: 0) {
++            ScrollView {
++                VStack(alignment: .leading, spacing: 18) {
++                    Image(systemName: "arrow.down.circle.fill").font(.system(size: 54)).foregroundStyle(.green)
++                    Text("Take the sensor from MG Libre Reader").font(.title2.weight(.semibold))
++                    Text("MG Libre Reader handed this sensor to Loop. Loop reads it right away with the same keys: no NFC scan, no Receiver ID, no warm-up.")
++                        .foregroundStyle(.secondary)
++                    VStack(alignment: .leading, spacing: 6) {
++                        LabeledContent("Sensor", value: "\(handover.product) \(handover.serial)")
++                        if let a = handover.activatedAt { LabeledContent("Started", value: a.formatted(date: .abbreviated, time: .shortened)) }
++                        LabeledContent("Handed over", value: handover.at.formatted(date: .abbreviated, time: .shortened))
++                    }
++                    .padding().background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
++                    if let takeError { Text(takeError).foregroundStyle(.red).font(.footnote) }
++                }
++                .padding(24)
++            }
++            VStack(spacing: 10) {
++                Button(action: onTake) {
++                    Text("Take the sensor").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
++                }
++                .buttonStyle(.borderedProminent)
++                Button("Start or recover a sensor another way", action: onOther)
++            }
++            .padding()
++        }
++        .navigationTitle("MG Libre")
++        .navigationBarTitleDisplayMode(.inline)
++        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
 +    }
 +}

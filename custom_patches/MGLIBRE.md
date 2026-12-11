@@ -18,14 +18,19 @@ In Loop › Settings › CGM (shown as "MG Libre · FreeStyle Libre 3 / 3+"), se
 Also: connect requests are rate-limited with a 2–60 s backoff after a failed connect (the
 "Device is invalid" loop that crashed MG Libre Reader 0.1.7).
 
-## Moving the sensor between MG Libre Reader and Loop
+## Moving the sensor between MG Libre Reader and Loop (same phone, no scan)
 
-- MG Libre Reader → Loop: in MG Libre Reader, Actions › Transfer sensor (note the Receiver ID).
-  In Loop: add the CGM "MG Libre · FreeStyle Libre 3 / 3+" (or Actions › Recover existing sensor),
-  choose Recover, enter that Receiver ID, scan the sensor. Set Loop's CGM to it.
-- Loop → MG Libre Reader: Actions › Hand the sensor to MG Libre Reader, then in MG Libre Reader:
-  Actions › Recover existing sensor with Loop's Receiver ID (shown in Actions). Switch Loop's
-  glucose source back to the Nightscout CGM if Loop should keep looping.
+Both apps share a private keychain group (`TEAMID.com.inforap.mglibre.shared`, from
+`mglibre_loop_app.patch` for Loop and MG Libre Reader's entitlements), so the app that lets go
+of the sensor leaves its keys there and the other takes it without NFC or a Receiver ID.
+
+- MG Libre Reader → Loop: MG Libre Reader › Actions › Hand the sensor to Loop. In Loop, add the
+  CGM "MG Libre · FreeStyle Libre 3 / 3+": the first screen offers "Take the sensor" (or, with
+  the CGM already there: CGM settings › Actions › Take the sensor from MG Libre Reader).
+- Loop → MG Libre Reader: Loop CGM settings › Actions › Hand the sensor to MG Libre Reader. In
+  MG Libre Reader: Actions › Take the sensor from Loop. Set Loop's CGM back to Nightscout if
+  Loop should keep looping.
+- Without the shared group (older builds): Recover existing sensor with the Receiver ID shown.
 
 ## Build
 

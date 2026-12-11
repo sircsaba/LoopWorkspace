@@ -221,6 +221,8 @@ jobs:
           git apply --directory=LibreLoop -v --whitespace=fix ./custom_patches/libreloop_loop3.patch
           # MG Libre extras in the Libre 3 CGM: sensor history, extra upload sites, alarms, actions, hand-over (see custom_patches/MGLIBRE.md)
           git apply --directory=LibreLoop -v --whitespace=fix ./custom_patches/mglibre_in_loop.patch
+          # MG Libre: shared keychain group with the MG Libre Reader app (hand the sensor over without a scan)
+          git apply --directory=Loop -v --whitespace=fix ./custom_patches/mglibre_loop_app.patch
 
           # Add patches for customization of additional submodules by following the templates above, 
           # and make sure to specify the submodule by setting "--directory=(submodule_name)".
