@@ -67,7 +67,7 @@ index 3b53507..b32bacc 100644
  				FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */,
  				CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */,
 diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
-index 34d6e06..2619f96 100644
+index 34d6e06..e7332c4 100644
 --- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 +++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 @@ -8,7 +8,7 @@ import UIKit
@@ -175,15 +175,17 @@ index 34d6e06..2619f96 100644
      }
  
      public func fetchNewDataIfNeeded(_ completion: @escaping (CGMReadingResult) -> Void) {
-@@ -790,6 +819,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -790,15 +819,21 @@ public final class LibreLoopCGMManager: CGMManager {
          //      while the BLE link stays up (a firmware glitch CB can't
          //      detect). Force a disconnect; the didDisconnect event drives
          //      scheduleReconnect, so recovery is fully automatic.
 +        MGLibre.shared.tick()
          DispatchQueue.main.async { [weak self] in
              guard let self else { return }
++            self.mgOverlapTick()
              if self.monitor == nil, self.state.blePIN != nil {
-@@ -798,7 +828,11 @@ public final class LibreLoopCGMManager: CGMManager {
+                 self.scheduleReconnect()
+             } else if self.isConnectedButMute {
                  self.forceDisconnectForMuteRecovery()
              }
          }
@@ -197,7 +199,7 @@ index 34d6e06..2619f96 100644
  
      /// Diagnostic (event-driven, NO timer): called when the user opens the CGM
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 8baa186..d808ee2 100644
+index 8baa186..0d0c0d7 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 @@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
@@ -263,7 +265,7 @@ index 8baa186..d808ee2 100644
  
          notifyStateObservers()
  
-@@ -618,6 +637,12 @@ extension LibreLoopCGMManager {
+@@ -618,6 +637,16 @@ extension LibreLoopCGMManager {
          }
  
          let isDisplayOnly = !sample.isActionable
@@ -271,12 +273,16 @@ index 8baa186..d808ee2 100644
 +        // (display-only) points are not sent; its first usable reading ends the overlap.
 +        if mgOverlap != nil {
 +            if isDisplayOnly { return }
-+            mgEndOverlap("the new sensor's readings started")
++            mgNewSensorReading(sample.date)
++            if mgOverlapUsesOld {
++                llog("overlap: Loop uses the old sensor; new sensor reading not forwarded")
++                return
++            }
 +        }
  
          if !state.experimentalMinuteByMinuteForwarding,
             let last = state.latestForwardedToLoopAt,
-@@ -748,6 +773,7 @@ extension LibreLoopCGMManager {
+@@ -748,6 +777,7 @@ extension LibreLoopCGMManager {
              backfillForwardedLifeCounts.insert(sample.lifeCount)
          }
          recordBackfillSamples(displaySamples)
@@ -284,7 +290,7 @@ index 8baa186..d808ee2 100644
          if !newSamples.isEmpty {
              delegateQueue?.async { [weak self] in
                  guard let self else { return }
-@@ -935,6 +961,7 @@ extension LibreLoopCGMManager {
+@@ -935,6 +965,7 @@ extension LibreLoopCGMManager {
              llog("reconnect: no saved state; not scheduling")
              return
          }
@@ -292,7 +298,7 @@ index 8baa186..d808ee2 100644
          // (Re-)arm the CB connect intent first, before any debounce.
          // We should NEVER sit "disconnected with no CB intent
          // pending" -- otherwise the peripheral returning to range
-@@ -961,7 +988,9 @@ extension LibreLoopCGMManager {
+@@ -961,7 +992,9 @@ extension LibreLoopCGMManager {
          //    .disconnected.
          if let peripheralID = state.peripheralID,
             let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
@@ -303,7 +309,7 @@ index 8baa186..d808ee2 100644
              llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
              scanner.requestConnect(peripheral)
          }
-@@ -1100,7 +1129,8 @@ extension LibreLoopCGMManager {
+@@ -1100,7 +1133,8 @@ extension LibreLoopCGMManager {
                  blePIN: blePIN,
                  phase5RawKey: cachedPhase5,
                  appIdentity: cachedKeys?.appIdentity,
@@ -313,7 +319,7 @@ index 8baa186..d808ee2 100644
              ) { [weak self] stage in
                  llog("reconnect stage: \(String(describing: stage))")
                  self?.updateStatusDetail(Self.statusText(for: stage))
-@@ -1183,7 +1213,7 @@ extension LibreLoopCGMManager {
+@@ -1183,7 +1217,7 @@ extension LibreLoopCGMManager {
          Task { await delegate?.issueAlert(alert) }
      }
  
@@ -384,10 +390,10 @@ index d6cd42e..c44236b 100644
      // map; dropping it tears the BLE connection down.
 diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
 new file mode 100644
-index 0000000..17cc6ce
+index 0000000..3f42e0d
 --- /dev/null
 +++ b/LibreLoop/Sensor/MGLibre.swift
-@@ -0,0 +1,1039 @@
+@@ -0,0 +1,1158 @@
 +// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
 +// of LibreLoop (which reads the sensor and gives Loop every reading).
 +//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
@@ -495,6 +501,9 @@ index 0000000..17cc6ce
 +    @Published public var nsFallback: Bool { didSet { d.set(nsFallback, forKey: "mglibre.nsFallback") } }
 +    /// Keep reading the old sensor while a new one warms up.
 +    @Published public var keepOldDuringWarmup: Bool { didSet { d.set(keepOldDuringWarmup, forKey: "mglibre.keepOld") } }
++    /// Minutes the old sensor is kept after the new one gives readings (0: let go at once,
++    /// -1: until the old sensor ends, its 12-hour grace period included).
++    @Published public var overlapHoldMinutes: Int { didSet { d.set(overlapHoldMinutes, forKey: "mglibre.holdMin") } }
 +    @Published public internal(set) var nsStatus = ""
 +    @Published public internal(set) var overlapStatus = ""
 +    public var nsConfigured: Bool { Self.baseURL(nsURL) != nil || Self.baseURL(nsBackupURL) != nil }
@@ -537,6 +546,7 @@ index 0000000..17cc6ce
 +        nsBackupSecret = d.string(forKey: "mglibre.nsBackupSecret") ?? ""
 +        nsFallback = d.object(forKey: "mglibre.nsFallback") as? Bool ?? true
 +        keepOldDuringWarmup = d.object(forKey: "mglibre.keepOld") as? Bool ?? true
++        overlapHoldMinutes = d.object(forKey: "mglibre.holdMin") as? Int ?? 60
 +        if let data = try? Data(contentsOf: fileURL), let r = try? JSONDecoder().decode([MGReading].self, from: data) { readings = r }
 +        latest = readings.last
 +        if let data = d.data(forKey: "mglibre.history"), let h = try? JSONDecoder().decode([MGSensorEntry].self, from: data) { history = h }
@@ -697,6 +707,13 @@ index 0000000..17cc6ce
 +            fire("low", every: 15, title: "Low \(g)", body: "Glucose is low.")
 +        } else if r.mgdl >= high {
 +            fire("high", every: 60, title: "High \(g)", body: "Glucose is high.")
++        }
++    }
++
++    public func notify(_ kind: String, title: String, body: String) {
++        onMain {
++            self.lastFired[kind] = nil
++            self.fire(kind, every: 0, title: title, body: body)
 +        }
 +    }
 +
@@ -1238,10 +1255,20 @@ index 0000000..17cc6ce
 +        let bleAddress: String?
 +        let product: String
 +        let since: Date
++        /// When the old sensor stops by itself (end of wear + 12-hour grace).
++        var end: Date?
++        /// First usable reading of the new sensor (the hold countdown starts then).
++        var newStartedAt: Date?
++        /// When the old sensor is let go (nil: not counting yet, or kept until it ends).
++        var releaseAt: Date?
++        /// Loop uses the old sensor's readings, not the new one's (new sensor bleeding…).
++        var useOld: Bool?
++        var warned: Bool?
 +    }
 +
-+    static let maxDuration: TimeInterval = 4 * 3600
-+    let old: Old
++    /// Without a known end: the longest a Libre 3 Plus runs (15 days + 12 h).
++    static let maxDuration: TimeInterval = 15.5 * 86400
++    var old: Old
 +    weak var manager: LibreLoopCGMManager?
 +    private(set) var lastReadingAt: Date?
 +    private var monitor: LibreLoopSensorMonitor?
@@ -1257,11 +1284,13 @@ index 0000000..17cc6ce
 +    var isConnected: Bool { monitor != nil }
 +    /// Had a reading in the last 10 minutes (or is still starting).
 +    var isRecent: Bool { Date().timeIntervalSince(lastReadingAt ?? old.since) < 600 }
++    /// Newest usable reading of the new sensor (Loop uses the old one while the new one is silent).
++    var newLastReadingAt: Date?
 +
 +    static func load() -> Old? {
 +        guard let data = UserDefaults.standard.data(forKey: "mglibre.overlap"),
 +              let o = try? JSONDecoder().decode(Old.self, from: data),
-+              Date().timeIntervalSince(o.since) < maxDuration else { return nil }
++              Date() < (o.end ?? o.since.addingTimeInterval(maxDuration)) else { return nil }
 +        return o
 +    }
 +
@@ -1359,8 +1388,10 @@ index 0000000..17cc6ce
 +        if keep, let serial = s.sensorSerial, let pin = s.blePIN,
 +           (try? LibreLoopKeychain.load(forSensorSerial: serial)) != nil,
 +           let last = s.latestReadingTimestamp, Date().timeIntervalSince(last) < 1800 {
++            let wear = s.wearDurationMinutes.map { TimeInterval($0) * 60 } ?? LibreLoopSensorLifecycle.activeDuration
 +            let old = MGOverlap.Old(serial: serial, blePIN: pin, peripheralID: s.peripheralID, bleAddress: s.bleAddress,
-+                                    product: s.sensorModel ?? "Libre 3", since: Date())
++                                    product: s.sensorModel ?? "Libre 3", since: Date(),
++                                    end: s.activatedAt.map { $0.addingTimeInterval(wear + 12 * 3600) })
 +            mgOverlap?.stop()
 +            discardSensor()
 +            let o = MGOverlap(old: old, manager: self)
@@ -1384,24 +1415,118 @@ index 0000000..17cc6ce
 +    public func mgEndOverlap(_ why: String) {
 +        guard let o = mgOverlap else { return }
 +        llog("overlap: ended (\(why))")
-+        MGLibre.shared.log(o.old.serial, "Stopped reading: \(why)")
++        MGLibre.shared.log(o.old.serial, "Let go: \(why)")
 +        MGLibre.shared.sensorEnded(o.old.serial, reason: "Replaced (\(why))")
 +        MGLibre.shared.setOverlapStatus("")
 +        o.stop()
 +        mgOverlap = nil
++        MGLibre.shared.notify("overlapEnd", title: "Old sensor released",
++                              body: "Loop no longer reads the old sensor \(o.old.serial) (\(why)). You can remove it.")
 +        notifyStateObservers()
 +    }
 +
 +    public var mgOverlapText: String? {
 +        guard let o = mgOverlap else { return nil }
 +        let since = o.lastReadingAt.map { "last reading \($0.formatted(date: .omitted, time: .shortened))" } ?? "connecting"
-+        return "Old sensor \(o.old.serial): \(o.isConnected ? "connected" : "not connected"), \(since)"
++        var t = "Old sensor \(o.old.serial): \(o.isConnected ? "connected" : "not connected"), \(since)"
++        if o.old.useOld == true { t += ". Loop uses the OLD sensor's readings" }
++        if let r = o.old.releaseAt { t += ". Released at \(r.formatted(date: .omitted, time: .shortened))" }
++        else if o.old.newStartedAt != nil { t += ". Kept until it ends\(o.old.end.map { " (\($0.formatted(date: .abbreviated, time: .shortened)))" } ?? "")" }
++        else { t += ". The new sensor is warming up" }
++        return t
++    }
++
++    /// True while there is an old sensor being kept.
++    public var mgOverlapActive: Bool { mgOverlap != nil }
++    public var mgOverlapUsesOld: Bool { mgOverlap?.old.useOld == true }
++    public var mgOverlapReleaseAt: Date? { mgOverlap?.old.releaseAt }
++
++    /// Loop takes its readings from the old sensor (on) or the new one (off).
++    public func mgOverlapUseOld(_ on: Bool) {
++        DispatchQueue.main.async {
++            guard let o = self.mgOverlap else { return }
++            o.old.useOld = on
++            if on { o.old.releaseAt = nil }   // kept while it is the one in use
++            else if o.old.newStartedAt != nil, o.old.releaseAt == nil { self.mgStartHold(o) }
++            o.save()
++            MGLibre.shared.log(o.old.serial, on ? "Loop uses this (old) sensor again" : "Loop uses the new sensor")
++            llog("overlap: use old = \(on)")
++            self.notifyStateObservers()
++        }
++    }
++
++    /// Keeps the old sensor longer (minutes added to the release time).
++    public func mgOverlapKeepLonger(minutes: Int) {
++        DispatchQueue.main.async {
++            guard let o = self.mgOverlap else { return }
++            let base = max(o.old.releaseAt ?? Date(), Date())
++            var r = base.addingTimeInterval(TimeInterval(minutes * 60))
++            if let end = o.old.end { r = min(r, end) }
++            o.old.releaseAt = r
++            o.old.warned = false
++            o.save()
++            MGLibre.shared.log(o.old.serial, "Kept until \(r.formatted(date: .omitted, time: .shortened))")
++            self.notifyStateObservers()
++        }
++    }
++
++    /// The new sensor gave its first usable reading: start the countdown to let the old one go.
++    func mgNewSensorReading(_ date: Date) {
++        guard let o = mgOverlap else { return }
++        o.newLastReadingAt = date
++        guard o.old.newStartedAt == nil else { return }
++        o.old.newStartedAt = date
++        MGLibre.shared.log(o.old.serial, "The new sensor's readings started")
++        if MGLibre.shared.overlapHoldMinutes == 0 {
++            mgEndOverlap("the new sensor's readings started")
++            return
++        }
++        mgStartHold(o)
++    }
++
++    private func mgStartHold(_ o: MGOverlap) {
++        let minutes = MGLibre.shared.overlapHoldMinutes
++        if minutes < 0 {
++            o.old.releaseAt = nil
++            o.save()
++            MGLibre.shared.notify("overlapHold", title: "New sensor working",
++                                  body: "The old sensor \(o.old.serial) is kept as a backup until it ends. Release it in Loop › CGM › MG Libre › Glucose source.")
++        } else {
++            var r = Date().addingTimeInterval(TimeInterval(minutes * 60))
++            if let end = o.old.end { r = min(r, end) }
++            o.old.releaseAt = r
++            o.old.warned = false
++            o.save()
++            MGLibre.shared.notify("overlapHold", title: "New sensor working",
++                                  body: "The old sensor \(o.old.serial) will be released in \(minutes) min (at \(r.formatted(date: .omitted, time: .shortened))). To keep it longer or use it again: Loop › CGM › MG Libre › Glucose source.")
++        }
++        notifyStateObservers()
++    }
++
++    /// Once a minute and on each reading: warnings and letting the old sensor go on time.
++    func mgOverlapTick() {
++        guard let o = mgOverlap else { return }
++        if let end = o.old.end, Date() >= end { mgEndOverlap("the old sensor reached its end"); return }
++        guard o.old.useOld != true, let r = o.old.releaseAt else { return }
++        let left = r.timeIntervalSinceNow
++        if left <= 0 { mgEndOverlap("the time set to keep it is over"); return }
++        if left <= 600, o.old.warned != true {
++            o.old.warned = true
++            o.save()
++            MGLibre.shared.notify("overlapWarn", title: "Old sensor released in \(max(1, Int(left / 60))) min",
++                                  body: "The old sensor \(o.old.serial) will be released at \(r.formatted(date: .omitted, time: .shortened)). To keep it: Loop › CGM › MG Libre › Glucose source.")
++        }
 +    }
 +
 +    func mgOverlapReading(_ s: LibreLoopGlucoseSample) {
 +        guard let o = mgOverlap, !s.hasBlockingIssue, s.isActionable else { return }
-+        if Date().timeIntervalSince(o.old.since) > MGOverlap.maxDuration { mgEndOverlap("4 hours of overlap reached"); return }
 +        o.noteReading(s.date)
++        mgOverlapTick()
++        guard mgOverlap === o else { return }
++        // Loop gets the old sensor's readings while the new one has none (warm-up, silent for
++        // 6 min) or when the old one was chosen.
++        let newWorking = o.newLastReadingAt.map { Date().timeIntervalSince($0) < 360 } ?? false
++        guard o.old.useOld == true || !newWorking else { return }
 +        MGLibre.shared.add([MGReading(date: s.date, mgdl: s.valueMgDL, trend: MGLibre.trend(s.trend), lifeCount: s.lifeCount)])
 +        if !state.experimentalMinuteByMinuteForwarding, let last = o.lastForwardedAt, s.date.timeIntervalSince(last) < 270 { return }
 +        o.lastForwardedAt = s.date
@@ -1520,10 +1645,10 @@ index 56e91c7..91fbf36 100644
      @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
 diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
 new file mode 100644
-index 0000000..127ce07
+index 0000000..9aa7aa5
 --- /dev/null
 +++ b/LibreLoopUI/Views/MGLibreViews.swift
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,511 @@
 +// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
 +// Extra upload sites, Alarms.
 +import SwiftUI
@@ -1621,6 +1746,23 @@ index 0000000..127ce07
 +                            MGBigButton("Reconnect now", detail: connectionText, icon: "antenna.radiowaves.left.and.right", tint: .green) {
 +                                cgmManager.mgReconnectNow(); note = "Reconnecting…"
 +                            }
++                        }
++                    }
++                }
++                if cgmManager.mgOverlapActive {
++                    group("Old sensor (backup)") {
++                        if let t = cgmManager.mgOverlapText { Text(t).font(.footnote).foregroundStyle(.secondary) }
++                        MGBigButton(cgmManager.mgOverlapUsesOld ? "Use the new sensor" : "Use the old sensor",
++                                    detail: cgmManager.mgOverlapUsesOld ? "Loop goes back to the new sensor's readings" : "If the new sensor reads wrong (bleeding…): Loop takes the old one's readings",
++                                    icon: "arrow.triangle.swap", tint: .orange) {
++                            cgmManager.mgOverlapUseOld(!cgmManager.mgOverlapUsesOld); note = "Done."
++                        }
++                        MGBigButton("Keep the old sensor 1 hour longer", detail: cgmManager.mgOverlapReleaseAt.map { "Now released at \($0.formatted(date: .omitted, time: .shortened))" },
++                                    icon: "clock.badge.plus", tint: .teal) {
++                            cgmManager.mgOverlapKeepLonger(minutes: 60); note = "Kept 1 hour longer."
++                        }
++                        MGBigButton("Release the old sensor now", detail: "Loop stops reading it; it can be removed", icon: "xmark.circle.fill", tint: .red) {
++                            cgmManager.mgEndOverlap("released by hand"); note = "Old sensor released. You can remove it."
 +                        }
 +                    }
 +                }
@@ -1959,12 +2101,23 @@ index 0000000..127ce07
 +            }
 +            Section {
 +                Toggle("Keep reading the old sensor during warm-up", isOn: $mg.keepOldDuringWarmup)
-+                if let o = cgmManager.mgOverlapText {
-+                    Text(o).font(.footnote)
-+                    Button("Stop reading the old sensor", role: .destructive) { cgmManager.mgEndOverlap("stopped by hand") }
++                if mg.keepOldDuringWarmup {
++                    Picker("Then keep it", selection: $mg.overlapHoldMinutes) {
++                        Text("No (release at once)").tag(0)
++                        Text("30 min").tag(30)
++                        Text("1 hour").tag(60)
++                        Text("2 hours").tag(120)
++                        Text("4 hours").tag(240)
++                        Text("8 hours").tag(480)
++                        Text("12 hours").tag(720)
++                        Text("Until it ends").tag(-1)
++                    }
 +                }
 +            } header: { Text("New sensor") } footer: {
-+                Text("With Replace sensor, the sensor you are wearing keeps giving Loop readings while the new one warms up (about 60 minutes). It is let go when the new sensor's first usable reading arrives, when the old one stops, or after 4 hours. Leave the old sensor on until then.")
++                Text("With Replace sensor, the sensor being worn keeps giving Loop readings while the new one warms up (about 60 minutes). When the new one gives readings, the old one is kept as a backup for the time chosen (at most until it ends, its 12-hour grace included), then released. You get a notification when the countdown starts, 10 minutes before, and when it is released (then it can be removed). Leave the old sensor on until then.")
++            }
++            if cgmManager.mgOverlapActive {
++                MGOverlapControls(cgmManager: cgmManager)
 +            }
 +        }
 +        .navigationTitle("Glucose source")
@@ -1986,5 +2139,24 @@ index 0000000..127ce07
 +            }
 +            DispatchQueue.main.async { testing = text }
 +        }.resume()
++    }
++}
++
++struct MGOverlapControls: View {
++    let cgmManager: LibreLoopCGMManager
++    @State private var tick = 0
++
++    var body: some View {
++        Section {
++            if let t = cgmManager.mgOverlapText { Text(t).font(.footnote) }
++            Toggle("Loop uses the old sensor", isOn: Binding(
++                get: { _ = tick; return cgmManager.mgOverlapUsesOld },
++                set: { cgmManager.mgOverlapUseOld($0); tick += 1 }))
++            Button("Keep it 1 hour longer") { cgmManager.mgOverlapKeepLonger(minutes: 60); tick += 1 }
++            Button("Keep it 4 hours longer") { cgmManager.mgOverlapKeepLonger(minutes: 240); tick += 1 }
++            Button("Release the old sensor now", role: .destructive) { cgmManager.mgEndOverlap("released by hand"); tick += 1 }
++        } header: { Text("Old sensor (backup)") } footer: {
++            Text("Use the old sensor if the new one reads wrong (bleeding, compression…); its release countdown stops while Loop uses it.")
++        }
 +    }
 +}
