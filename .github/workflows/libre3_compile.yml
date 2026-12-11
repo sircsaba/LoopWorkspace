@@ -3,7 +3,7 @@ name: Libre 3 compile check (no signing)
 # to check that it compiles. Runs on each push to libre3.
 on:
   push:
-    branches: [libre3]
+    branches: [libre3, mglibre]
   workflow_dispatch:
 
 jobs:

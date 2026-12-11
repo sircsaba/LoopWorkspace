@@ -1,0 +1,1129 @@
+diff --git a/LibreLoop.xcodeproj/project.pbxproj b/LibreLoop.xcodeproj/project.pbxproj
+index 3b53507..b32bacc 100644
+--- a/LibreLoop.xcodeproj/project.pbxproj
++++ b/LibreLoop.xcodeproj/project.pbxproj
+@@ -24,6 +24,7 @@
+ 		6B0D33487C1AB1FC572D3EFE /* LibreLoopSensorMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F300289D51824D5C86B99CCE /* LibreLoopSensorMonitor.swift */; };
+ 		AAEC520180AAB1FC572D3EFE /* LibreLoopExpiryAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */; };
+ 		6C46C21E7598A4B841635874 /* LibreLoopScanSensorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA01C45F49004939175846B /* LibreLoopScanSensorView.swift */; };
++		A1B2C3D4E5F6071829304A02 /* MGLibre.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A01 /* MGLibre.swift */; };
+ 		70BCAB4E71383256521B6B16 /* LibreLoopSensorLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */; };
+ 		75DE5549CD1B188D7FCB2E63 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle in Resources */ = {isa = PBXBuildFile; fileRef = C28EA778E3C9C6EEDC638766 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle */; };
+ 		7C95FF87C6E06C6A23D9DFA4 /* LibreLoop.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; };
+@@ -32,6 +33,7 @@
+ 		BBFA712680AAB1FC572D3F00 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BBFA712575B13A9543390BC7 /* Assets.xcassets */; };
+ 		A11CE5005700000000000002 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000001 /* Localizable.xcstrings */; };
+ 		A11CE5005700000000000004 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000003 /* Localizable.xcstrings */; };
++		A1B2C3D4E5F6071829304A04 /* MGLibreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A03 /* MGLibreViews.swift */; };
+ 		9137EBA4DC7FD73B578C6D33 /* LibreLoopRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98F6F316D7DD35C1D94191DD /* LibreLoopRecoveryView.swift */; };
+ 		CCD413A480AAB1FC572D3EFE /* LibreLoopSampleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */; };
+ 		FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */; };
+@@ -131,6 +133,7 @@
+ 		5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSimulator.swift; sourceTree = "<group>"; };
+ 		693CAA1DD7F8B8662B3ED42B /* LibreLoopPairingService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopPairingService.swift; sourceTree = "<group>"; };
+ 		6A64C620E258CF55CE0B0E11 /* LibreLoopCGMManager+Observers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "LibreLoopCGMManager+Observers.swift"; sourceTree = "<group>"; };
++		A1B2C3D4E5F6071829304A01 /* MGLibre.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MGLibre.swift; sourceTree = "<group>"; };
+ 		6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSensorLifecycle.swift; sourceTree = "<group>"; };
+ 		AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopExpiryAlerts.swift; sourceTree = "<group>"; };
+ 		89D578B09FC33C4D5080785A /* LibreLoopApplyHelpPagerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopApplyHelpPagerView.swift; sourceTree = "<group>"; };
+@@ -138,6 +141,7 @@
+ 		8F8206F06769ED487520AF80 /* LibreLoopCGMManagerState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopCGMManagerState.swift; sourceTree = "<group>"; };
+ 		A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRuntimeTablesView.swift; sourceTree = "<group>"; };
+ 		92A9E11E7F5AC7116C0961CC /* LibreLoopApplySensorView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopApplySensorView.swift; sourceTree = "<group>"; };
++		A1B2C3D4E5F6071829304A03 /* MGLibreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MGLibreViews.swift; sourceTree = "<group>"; };
+ 		98F6F316D7DD35C1D94191DD /* LibreLoopRecoveryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRecoveryView.swift; sourceTree = "<group>"; };
+ 		CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSampleDetailView.swift; sourceTree = "<group>"; };
+ 		FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopStreamDebugView.swift; sourceTree = "<group>"; };
+@@ -209,6 +213,7 @@
+ 				A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */,
+ 				56336E1AA92D6D8AD1335F44 /* LibreLoopLifecycleBar.swift */,
+ 				98F6F316D7DD35C1D94191DD /* LibreLoopRecoveryView.swift */,
++				A1B2C3D4E5F6071829304A03 /* MGLibreViews.swift */,
+ 				CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */,
+ 				FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */,
+ 				DB7D98A40E47D0CE6460DA77 /* LibreLoopScanHelpPagerView.swift */,
+@@ -346,6 +351,7 @@
+ 			children = (
+ 				4916E1858EE487A398829008 /* LibreLoopGlucoseSample.swift */,
+ 				6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */,
++				A1B2C3D4E5F6071829304A01 /* MGLibre.swift */,
+ 				AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */,
+ 				F300289D51824D5C86B99CCE /* LibreLoopSensorMonitor.swift */,
+ 			);
+@@ -610,6 +616,7 @@
+ 				5A1B3C5D7E9F0A2B4C6D8E02 /* LibreLoopSimulator.swift in Sources */,
+ 				C558A41FBB49E4CFE8C0CD6B /* LibreLoopGlucoseSample.swift in Sources */,
+ 				70BCAB4E71383256521B6B16 /* LibreLoopSensorLifecycle.swift in Sources */,
++				A1B2C3D4E5F6071829304A02 /* MGLibre.swift in Sources */,
+ 				AAEC520180AAB1FC572D3EFE /* LibreLoopExpiryAlerts.swift in Sources */,
+ 				6B0D33487C1AB1FC572D3EFE /* LibreLoopSensorMonitor.swift in Sources */,
+ 			);
+@@ -628,6 +635,7 @@
+ 				A1B2C3D4E5F6A7B8C9D0E104 /* LibreLoopRuntimeTablesView.swift in Sources */,
+ 				92428FA387488BD4EDFBF83D /* LibreLoopLifecycleBar.swift in Sources */,
+ 				9137EBA4DC7FD73B578C6D33 /* LibreLoopRecoveryView.swift in Sources */,
++				A1B2C3D4E5F6071829304A04 /* MGLibreViews.swift in Sources */,
+ 				CCD413A480AAB1FC572D3EFE /* LibreLoopSampleDetailView.swift in Sources */,
+ 				FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */,
+ 				CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */,
+diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
+index 34d6e06..29ade71 100644
+--- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
++++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
+@@ -8,7 +8,7 @@ import UIKit
+ 
+ public final class LibreLoopCGMManager: CGMManager {
+     public static let pluginIdentifier = "LibreLoopCGMManager"
+-    public static let localizedTitle = "FreeStyle Libre 3 / 3+"
++    public static let localizedTitle = "MG Libre · FreeStyle Libre 3 / 3+"
+     public static let healthKitStorageDelay: TimeInterval = 0
+ 
+     public var localizedTitle: String { Self.localizedTitle }
+@@ -54,6 +54,12 @@ public final class LibreLoopCGMManager: CGMManager {
+     /// the link, which fires didDisconnect, which schedules the next
+     /// attempt. CB itself handles the wait-for-reachability.
+     var reconnectAttempt: Task<Void, Never>?
++    /// MG Libre: connect requests are rate-limited. When iOS refuses one at once ("Device is
++    /// invalid"), asking again straight away made a tight loop (thousands per second) that froze
++    /// and crashed the MG Libre Reader app; the same pattern is here.
++    var mgLastConnectRequestAt: Date?
++    var mgConnectFailures = 0
++    var mgFailRetryPending = false
+     /// Set once the CGM has been deleted. The BLE central is now shared across
+     /// manager lifetimes, so a deleted manager must stop driving it — otherwise
+     /// its reconnect loop re-establishes a session that collides with the
+@@ -364,6 +370,7 @@ public final class LibreLoopCGMManager: CGMManager {
+         // deviceIdentifier still resolves to the session that's ending.
+         // Matches the .sensorStart we emitted at pairing time so Loop's
+         // CgmEventStore has a clean session boundary.
++        if let serial = state.sensorSerial { MGLibre.shared.sensorEnded(serial, reason: "Replaced or removed in Loop") }
+         if let serial = state.sensorSerial, !state.sensorEndRecorded {
+             let event = PersistedCgmEvent(
+                 date: Date(),
+@@ -575,6 +582,7 @@ public final class LibreLoopCGMManager: CGMManager {
+             // is pure noise (and historically participated in a
+             // central.connect re-fire loop during the handshake
+             // window).
++            if p.identifier == self.state.peripheralID { self.mgConnectFailures = 0 }
+             if p.identifier == self.state.peripheralID, self.reconnectAttempt == nil {
+                 self.lastReconnectAttemptStartedAt = nil
+                 self.scheduleReconnect()
+@@ -588,7 +596,17 @@ public final class LibreLoopCGMManager: CGMManager {
+             // flight. A failed connect means no session was built, so
+             // there's nothing in flight to unwind anyway.
+             if p.identifier == self.state.peripheralID {
+-                self.scheduleReconnect()
++                // MG Libre: wait before asking again: 2, 4, 8… up to 60 seconds.
++                self.mgConnectFailures += 1
++                let delay = min(60.0, pow(2.0, Double(min(self.mgConnectFailures, 6))))
++                guard !self.mgFailRetryPending else { return }
++                self.mgFailRetryPending = true
++                llog("ble: next connect try in \(Int(delay)) s (failure #\(self.mgConnectFailures))")
++                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
++                    guard let self else { return }
++                    self.mgFailRetryPending = false
++                    self.scheduleReconnect()
++                }
+             }
+         case .didDisconnect(let p, let err):
+             llog("ble: didDisconnect \(p.identifier.uuidString) error=\(err?.localizedDescription ?? "nil")")
+@@ -641,7 +659,9 @@ public final class LibreLoopCGMManager: CGMManager {
+             // only fires for an already-paired sensor.
+             if let id = self.state.peripheralID, d.id == id {
+                 llog("ble: didDiscover \(d.id.uuidString) rssi=\(d.rssi) (our sensor advertising)")
+-                if self.monitor == nil {
++                if self.monitor == nil, !self.mgFailRetryPending, !self.mgReleased,
++                   Date().timeIntervalSince(self.mgLastConnectRequestAt ?? .distantPast) >= 2 {
++                    self.mgLastConnectRequestAt = Date()
+                     self.scanner.requestConnect(d.peripheral)
+                 }
+             }
+@@ -790,6 +810,7 @@ public final class LibreLoopCGMManager: CGMManager {
+         //      while the BLE link stays up (a firmware glitch CB can't
+         //      detect). Force a disconnect; the didDisconnect event drives
+         //      scheduleReconnect, so recovery is fully automatic.
++        MGLibre.shared.tick()
+         DispatchQueue.main.async { [weak self] in
+             guard let self else { return }
+             if self.monitor == nil, self.state.blePIN != nil {
+diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
+index 8baa186..f56c62c 100644
+--- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
++++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
+@@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
+         setState(newState)
+ 
+         emitSensorStartEvent(for: newState)
++        // MG Libre: sensor history (a sensor started long ago was taken over / recovered).
++        if mgReleased, let serial = newState.sensorSerial { MGLibre.shared.setReleased(serial, false) }
++        mgNoteSensor(paired: true, takenOver: newState.activatedAt.map { Date().timeIntervalSince($0) > 2 * 3600 })
+ 
+         // New sensor — re-evaluate attention from scratch.
+         lastSensorAttention = nil
+@@ -362,6 +365,7 @@ extension LibreLoopCGMManager {
+         }
+         if ends {
+             events.append(PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: serial))
++            MGLibre.shared.sensorEnded(serial, reason: state.sensorEndedNormally ? "Expired (end of wear)" : "Sensor failed (\(issue ?? "replace sensor"))")
+         }
+ 
+         var updated = state
+@@ -516,6 +520,10 @@ extension LibreLoopCGMManager {
+         // disconnect, not a connect→arm-fail cycle (see handleMonitorDisconnect).
+         currentSessionProducedData = true
+         recordSample(sample)
++        // MG Libre: every usable reading (Loop itself gets them at its ~5-min cadence).
++        if !sample.hasBlockingIssue {
++            MGLibre.shared.add([MGReading(date: sample.date, mgdl: sample.valueMgDL, trend: MGLibre.trend(sample.trend), lifeCount: sample.lifeCount)])
++        }
+         // Now that we have a confirmed realtime reading, we know the
+         // sensor's current lifecount and can issue a sensible-range backfill
+         // request (lifecount=0 is silently ignored by the sensor).
+@@ -583,6 +591,7 @@ extension LibreLoopCGMManager {
+             updated.firstReadingAt = sample.date
+         }
+         setState(updated)
++        mgNoteSensor()
+ 
+         notifyStateObservers()
+ 
+@@ -748,6 +757,7 @@ extension LibreLoopCGMManager {
+             backfillForwardedLifeCounts.insert(sample.lifeCount)
+         }
+         recordBackfillSamples(displaySamples)
++        MGLibre.shared.add(displaySamples.map { MGReading(date: $0.date, mgdl: $0.valueMgDL, trend: nil, lifeCount: $0.lifeCount) })
+         if !newSamples.isEmpty {
+             delegateQueue?.async { [weak self] in
+                 guard let self else { return }
+@@ -935,6 +945,7 @@ extension LibreLoopCGMManager {
+             llog("reconnect: no saved state; not scheduling")
+             return
+         }
++        guard !mgReleased else { return }   // handed to another app (MG Libre)
+         // (Re-)arm the CB connect intent first, before any debounce.
+         // We should NEVER sit "disconnected with no CB intent
+         // pending" -- otherwise the peripheral returning to range
+@@ -961,7 +972,9 @@ extension LibreLoopCGMManager {
+         //    .disconnected.
+         if let peripheralID = state.peripheralID,
+            let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
+-           peripheral.state == .disconnected {
++           peripheral.state == .disconnected,
++           Date().timeIntervalSince(mgLastConnectRequestAt ?? .distantPast) >= 2 {
++            mgLastConnectRequestAt = Date()
+             llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
+             scanner.requestConnect(peripheral)
+         }
+diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
+new file mode 100644
+index 0000000..13f9817
+--- /dev/null
++++ b/LibreLoop/Sensor/MGLibre.swift
+@@ -0,0 +1,545 @@
++// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
++// of LibreLoop (which reads the sensor and gives Loop every reading).
++//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
++//   - extra upload sites (Nightscout or bg.inforap.com style), separate from Loop's own services,
++//     with catch-up for readings a site missed
++//   - low / high / no-reading alarms
++//   - hand the sensor to the MG Libre Reader app (release it) and take it back
++// Everything runs on the main queue; entry points from other threads hop to it.
++import Foundation
++import CryptoKit
++import UserNotifications
++import CoreBluetooth
++
++// MARK: - Model
++
++public struct MGReading: Codable, Equatable {
++    public let date: Date
++    public let mgdl: Double
++    /// -2 falling fast … 0 steady … +2 rising fast; nil when not known (backfill).
++    public let trend: Int?
++    public let lifeCount: UInt16
++    public var sentTo: [Int] = []
++}
++
++public struct MGSensorEntry: Codable, Identifiable, Equatable {
++    public struct Event: Codable, Equatable {
++        public let date: Date
++        public let text: String
++    }
++    public var id: String { serial }
++    public let serial: String
++    public var product: String
++    public var receiverID: String?
++    public var activatedAt: Date?
++    public var expectedEnd: Date?
++    public var firstPairedAt: Date
++    public var takenOver: Bool?
++    public var endedAt: Date?
++    public var endReason: String?
++    public var events: [Event] = []
++    public var startSentTo: [String] = []
++    public var stopSentTo: [String] = []
++
++    public var stoppedAt: Date? {
++        if let endedAt { return endedAt }
++        if let e = expectedEnd, e < Date() { return e }
++        return nil
++    }
++    public var worn: TimeInterval? {
++        guard let a = activatedAt else { return nil }
++        let end = endedAt ?? min(Date(), expectedEnd ?? Date())
++        return max(0, end.timeIntervalSince(a))
++    }
++    public var statusText: String {
++        if let endedAt { return "Ended \(Self.when(endedAt))" }
++        if let e = expectedEnd, e < Date() { return "Ended (expected end \(Self.when(e)))" }
++        return "Running"
++    }
++    public var startedByText: String {
++        switch takenOver {
++        case true?: return "Another app (taken over here)"
++        case false?: return "Loop (started here)"
++        case nil: return "Not known"
++        }
++    }
++    public static func when(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .shortened) }
++    public static func duration(_ t: TimeInterval) -> String {
++        let minutes = Int(t / 60)
++        let d = minutes / 1440, h = (minutes % 1440) / 60, m = minutes % 60
++        if d > 0 { return "\(d) d \(h) h" }
++        if h > 0 { return "\(h) h \(m) min" }
++        return "\(m) min"
++    }
++}
++
++// MARK: - Hub
++
++public final class MGLibre: ObservableObject {
++    public static let shared = MGLibre()
++    public static let deviceName = "MG Libre (Loop)"
++
++    // Settings (UserDefaults, "mglibre.*")
++    private let d = UserDefaults.standard
++    @Published public var site1On: Bool { didSet { d.set(site1On, forKey: "mglibre.s1On"); uploadPending() } }
++    @Published public var site1URL: String { didSet { d.set(site1URL, forKey: "mglibre.s1Url") } }
++    @Published public var site1Secret: String { didSet { d.set(site1Secret, forKey: "mglibre.s1Secret") } }
++    @Published public var site2On: Bool { didSet { d.set(site2On, forKey: "mglibre.s2On"); uploadPending() } }
++    @Published public var site2URL: String { didSet { d.set(site2URL, forKey: "mglibre.s2Url") } }
++    @Published public var site2Secret: String { didSet { d.set(site2Secret, forKey: "mglibre.s2Secret") } }
++    @Published public var alarmsOn: Bool { didSet { d.set(alarmsOn, forKey: "mglibre.alarmsOn") } }
++    @Published public var urgentLow: Double { didSet { d.set(urgentLow, forKey: "mglibre.aUrgent") } }
++    @Published public var low: Double { didSet { d.set(low, forKey: "mglibre.aLow") } }
++    @Published public var high: Double { didSet { d.set(high, forKey: "mglibre.aHigh") } }
++    @Published public var noDataMin: Int { didSet { d.set(noDataMin, forKey: "mglibre.aNoData") } }
++    @Published public var mmol: Bool { didSet { d.set(mmol, forKey: "mglibre.mmol") } }
++
++    @Published public private(set) var status1 = ""
++    @Published public private(set) var status2 = ""
++    @Published public private(set) var history: [MGSensorEntry] = []   // oldest first
++    @Published public private(set) var latest: MGReading?
++    @Published public var snoozedUntil: Date?
++
++    private var readings: [MGReading] = []   // oldest first, 24 h
++    private var busy: Set<Int> = []
++    private var startBusy: Set<Int> = []
++    private var stopBusy: Set<Int> = []
++    private var lastFired: [String: Date] = [:]
++    private var timer: Timer?
++
++    private let fileURL: URL = {
++        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("mglibre")
++        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
++        return dir.appendingPathComponent("readings.json")
++    }()
++
++    private init() {
++        site1On = d.object(forKey: "mglibre.s1On") as? Bool ?? false
++        site1URL = d.string(forKey: "mglibre.s1Url") ?? ""
++        site1Secret = d.string(forKey: "mglibre.s1Secret") ?? ""
++        site2On = d.object(forKey: "mglibre.s2On") as? Bool ?? false
++        site2URL = d.string(forKey: "mglibre.s2Url") ?? ""
++        site2Secret = d.string(forKey: "mglibre.s2Secret") ?? ""
++        alarmsOn = d.object(forKey: "mglibre.alarmsOn") as? Bool ?? false
++        urgentLow = d.object(forKey: "mglibre.aUrgent") as? Double ?? 55
++        low = d.object(forKey: "mglibre.aLow") as? Double ?? 70
++        high = d.object(forKey: "mglibre.aHigh") as? Double ?? 250
++        noDataMin = d.object(forKey: "mglibre.aNoData") as? Int ?? 20
++        mmol = d.object(forKey: "mglibre.mmol") as? Bool ?? true
++        if let data = try? Data(contentsOf: fileURL), let r = try? JSONDecoder().decode([MGReading].self, from: data) { readings = r }
++        latest = readings.last
++        if let data = d.data(forKey: "mglibre.history"), let h = try? JSONDecoder().decode([MGSensorEntry].self, from: data) { history = h }
++        DispatchQueue.main.async { self.startTimer() }
++    }
++
++    private func onMain(_ f: @escaping () -> Void) {
++        if Thread.isMainThread { f() } else { DispatchQueue.main.async(execute: f) }
++    }
++
++    private func startTimer() {
++        timer?.invalidate()
++        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.tick() }
++    }
++
++    /// Once a minute (and when Loop asks the CGM for data): alarms, catch-up uploads, starts/stops.
++    public func tick() {
++        onMain {
++            self.checkAlarms()
++            self.uploadPending()
++        }
++    }
++
++    // MARK: Readings
++
++    public func add(_ list: [MGReading]) {
++        guard !list.isEmpty else { return }
++        onMain {
++            var added = 0
++            for r in list {
++                if self.readings.contains(where: { abs($0.date.timeIntervalSince(r.date)) < 30 }) { continue }
++                if let last = self.readings.last, r.date > last.date { self.readings.append(r) }
++                else {
++                    let i = self.readings.firstIndex(where: { $0.date > r.date }) ?? self.readings.count
++                    self.readings.insert(r, at: i)
++                }
++                added += 1
++            }
++            guard added > 0 else { return }
++            let cut = Date().addingTimeInterval(-24 * 3600)
++            self.readings.removeAll { $0.date < cut }
++            self.latest = self.readings.last
++            self.saveReadings()
++            self.checkAlarms()
++            self.uploadPending()
++        }
++    }
++
++    public static func trend(_ t: LibreLoopGlucoseSample.Trend) -> Int? {
++        switch t {
++        case .fallingQuickly: return -2
++        case .falling: return -1
++        case .stable: return 0
++        case .rising: return 1
++        case .risingQuickly: return 2
++        case .notDetermined: return nil
++        }
++    }
++
++    private func saveReadings() {
++        if let data = try? JSONEncoder().encode(readings) { try? data.write(to: fileURL, options: .atomic) }
++    }
++
++    // MARK: Sensor history
++
++    private func saveHistory() {
++        if let data = try? JSONEncoder().encode(history) { d.set(data, forKey: "mglibre.history") }
++    }
++
++    private func index(_ serial: String) -> Int? { history.lastIndex { $0.serial == serial } }
++
++    /// Creates or updates the entry of the sensor being read (called on pairing and on readings).
++    public func sensor(serial: String, product: String, activatedAt: Date?, expectedEnd: Date?, receiverID: String?,
++                       paired: Bool = false, takenOver: Bool? = nil) {
++        onMain {
++            var i = self.index(serial)
++            if i == nil {
++                if let last = self.history.indices.last, self.history[last].endedAt == nil {
++                    self.history[last].endedAt = Date()
++                    self.history[last].endReason = self.history[last].endReason ?? "A new sensor was paired"
++                    self.history[last].events.append(.init(date: Date(), text: "Stopped: a new sensor was paired"))
++                }
++                var guess = takenOver
++                if guess == nil, let a = activatedAt { guess = Date().timeIntervalSince(a) > 2 * 3600 }
++                self.history.append(MGSensorEntry(serial: serial, product: product, receiverID: receiverID, activatedAt: activatedAt,
++                                                  expectedEnd: expectedEnd, firstPairedAt: Date(), takenOver: guess))
++                i = self.history.count - 1
++            }
++            guard let i else { return }
++            var e = self.history[i]
++            e.product = product
++            if let receiverID { e.receiverID = receiverID }
++            if let activatedAt { e.activatedAt = activatedAt }
++            if let expectedEnd { e.expectedEnd = expectedEnd }
++            if paired {
++                e.events.append(.init(date: Date(), text: (takenOver ?? false) ? "Taken over / recovered here" : "Paired here"))
++                if e.endedAt != nil { e.endedAt = nil; e.endReason = nil }
++            }
++            if e != self.history[i] { self.history[i] = e; self.saveHistory() }
++        }
++    }
++
++    public func sensorEnded(_ serial: String, reason: String) {
++        onMain {
++            guard let i = self.index(serial), self.history[i].endedAt == nil else { return }
++            self.history[i].endedAt = Date()
++            self.history[i].endReason = reason
++            self.history[i].events.append(.init(date: Date(), text: "Ended: \(reason)"))
++            self.saveHistory()
++            self.uploadPending()
++        }
++    }
++
++    public func log(_ serial: String?, _ text: String) {
++        onMain {
++            guard let serial, let i = self.index(serial) else { return }
++            self.history[i].events.append(.init(date: Date(), text: text))
++            self.saveHistory()
++        }
++    }
++
++    // MARK: Hand over to the MG Libre Reader app
++
++    public func isReleased(_ serial: String?) -> Bool {
++        guard let serial else { return false }
++        return d.bool(forKey: "mglibre.released.\(serial)")
++    }
++
++    func setReleased(_ serial: String, _ on: Bool) {
++        d.set(on, forKey: "mglibre.released.\(serial)")
++        log(serial, on ? "Released so another app (MG Libre Reader…) can take it" : "Taken back by Loop")
++        onMain { self.objectWillChange.send() }
++    }
++
++    // MARK: Alarms
++
++    public func snooze(minutes: Int) { onMain { self.snoozedUntil = Date().addingTimeInterval(TimeInterval(minutes * 60)) } }
++
++    public func format(_ mgdl: Double) -> String {
++        mmol ? String(format: "%.1f", mgdl / 18.0182) : String(Int(mgdl.rounded()))
++    }
++    public var unitLabel: String { mmol ? "mmol/L" : "mg/dL" }
++
++    private func checkAlarms() {
++        guard alarmsOn else { return }
++        if let s = snoozedUntil, s > Date() { return }
++        guard let r = readings.last else { return }
++        let age = Date().timeIntervalSince(r.date) / 60
++        if age >= Double(noDataMin) {
++            fire("nodata", every: 30, title: "No glucose reading", body: "No reading from the sensor for \(Int(age)) min.")
++            return
++        }
++        guard age < 6 else { return }
++        let g = format(r.mgdl) + " " + unitLabel
++        if r.mgdl <= urgentLow {
++            fire("urgent", every: 5, title: "URGENT LOW \(g)", body: "Glucose is urgently low.", critical: true)
++        } else if r.mgdl <= low {
++            fire("low", every: 15, title: "Low \(g)", body: "Glucose is low.")
++        } else if r.mgdl >= high {
++            fire("high", every: 60, title: "High \(g)", body: "Glucose is high.")
++        }
++    }
++
++    public func sensorProblem(_ text: String) { onMain { self.fire("sensor", every: 120, title: "Sensor", body: text) } }
++
++    private func fire(_ kind: String, every minutes: Double, title: String, body: String, critical: Bool = false) {
++        if let last = lastFired[kind], Date().timeIntervalSince(last) < minutes * 60 { return }
++        lastFired[kind] = Date()
++        let c = UNMutableNotificationContent()
++        c.title = title
++        c.body = body
++        c.sound = .defaultCritical
++        c.interruptionLevel = critical ? .timeSensitive : .active
++        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "mglibre.\(kind)", content: c, trigger: nil))
++        llog("mglibre alarm: \(title)")
++    }
++
++    // MARK: Uploads
++
++    public func uploadPending() {
++        onMain {
++            if self.site1On { self.sites(1, self.site1URL, self.site1Secret) }
++            if self.site2On { self.sites(2, self.site2URL, self.site2Secret) }
++        }
++    }
++
++    private func sites(_ site: Int, _ url: String, _ secret: String) {
++        upload(site: site, url: url, secret: secret)
++        sendSensorStart(site: site, url: url, secret: secret)
++        sendSensorStop(site: site, url: url, secret: secret)
++    }
++
++    private func setStatus(_ text: String, site: Int) {
++        if site == 2 { status2 = text } else { status1 = text }
++    }
++
++    static func baseURL(_ url: String) -> URL? {
++        var address = url.trimmingCharacters(in: .whitespaces)
++        while address.hasSuffix("/") { address.removeLast() }
++        if !address.isEmpty, !address.lowercased().hasPrefix("http") { address = "https://" + address }
++        guard let u = URL(string: address), u.host != nil else { return nil }
++        return u
++    }
++
++    /// A Nightscout access token (name-0123456789abcdef) goes in the address, an API secret in the header.
++    static func request(_ base: URL, _ path: String, query: [URLQueryItem] = [], secret rawSecret: String) -> URLRequest {
++        let secret = rawSecret.trimmingCharacters(in: .whitespaces)
++        let isToken = secret.range(of: #"^\S+-[0-9a-f]{16}$"#, options: .regularExpression) != nil
++        var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
++        var items = query
++        if isToken { items.append(URLQueryItem(name: "token", value: secret)) }
++        if !items.isEmpty { c.queryItems = items }
++        var req = URLRequest(url: c.url!)
++        req.timeoutInterval = 30
++        req.setValue("application/json", forHTTPHeaderField: "Accept")
++        if !secret.isEmpty && !isToken {
++            let sha1 = Insecure.SHA1.hash(data: Data(secret.utf8)).map { String(format: "%02x", $0) }.joined()
++            req.setValue(secret.count == 40 && secret.allSatisfy(\.isHexDigit) ? secret : sha1, forHTTPHeaderField: "api-secret")
++        }
++        return req
++    }
++
++    private func upload(site: Int, url: String, secret: String) {
++        guard !busy.contains(site), let base = Self.baseURL(url) else { return }
++        let pending = Array(readings.filter { !$0.sentTo.contains(site) }.suffix(200))
++        guard !pending.isEmpty else { return }
++        busy.insert(site)
++        let iso = ISO8601DateFormatter()
++        let entries: [[String: Any]] = pending.map { r in
++            var e: [String: Any] = ["type": "sgv", "sgv": Int(r.mgdl.rounded()), "date": Int64(r.date.timeIntervalSince1970 * 1000),
++                                    "dateString": iso.string(from: r.date), "device": Self.deviceName]
++            if let t = r.trend { e["direction"] = ["DoubleDown", "SingleDown", "Flat", "SingleUp", "DoubleUp"][max(0, min(4, t + 2))] }
++            return e
++        }
++        var req = Self.request(base, "api/v1/entries", secret: secret)
++        req.httpMethod = "POST"
++        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
++        req.httpBody = try? JSONSerialization.data(withJSONObject: entries)
++        let dates = Set(pending.map(\.date))
++        URLSession.shared.dataTask(with: req) { _, resp, err in
++            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
++            DispatchQueue.main.async {
++                self.busy.remove(site)
++                if (200..<300).contains(code) {
++                    for i in self.readings.indices where dates.contains(self.readings[i].date) && !self.readings[i].sentTo.contains(site) {
++                        self.readings[i].sentTo.append(site)
++                    }
++                    self.saveReadings()
++                    self.setStatus("OK, \(dates.count) sent at \(Date().formatted(date: .omitted, time: .shortened))", site: site)
++                } else {
++                    let text = err?.localizedDescription ?? (code == 401 || code == 403 ? "HTTP \(code): check the API secret or token" : "HTTP \(code)")
++                    self.setStatus(text, site: site)
++                    llog("mglibre upload to site \(site) failed: \(text)")
++                }
++            }
++        }.resume()
++    }
++
++    private func sendSensorStop(site: Int, url: String, secret: String) {
++        guard !stopBusy.contains(site), let base = Self.baseURL(url) else { return }
++        let siteKey = base.absoluteString.lowercased()
++        let cutoff = Date().addingTimeInterval(-30 * 86400)
++        guard let e = history.first(where: {
++            guard let stop = $0.stoppedAt, stop > cutoff, $0.activatedAt != nil else { return false }
++            return !$0.stopSentTo.contains(siteKey)
++        }), let stop = e.stoppedAt else { return }
++        stopBusy.insert(site)
++        let iso = ISO8601DateFormatter()
++        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
++        let reason = e.endReason ?? "Sensor life ended"
++        let worn = e.worn.map { MGSensorEntry.duration($0) } ?? ""
++        var doc: [String: Any] = [
++            "eventType": "Sensor Stop",
++            "created_at": iso.string(from: stop),
++            "notes": "\(e.product) sensor \(e.serial) stopped: \(reason)\(worn.isEmpty ? "" : " · worn \(worn)") (\(Self.deviceName))",
++            "enteredBy": Self.deviceName,
++            "sensorSerial": e.serial,
++            "sensorType": e.product,
++            "stopReason": reason,
++        ]
++        if let a = e.activatedAt { doc["sensorStartedAt"] = iso.string(from: a) }
++        if let w = e.worn { doc["wornMinutes"] = Int(w / 60) }
++        var req = Self.request(base, "api/v1/treatments", secret: secret)
++        req.httpMethod = "POST"
++        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
++        req.httpBody = try? JSONSerialization.data(withJSONObject: [doc])
++        let serial = e.serial
++        URLSession.shared.dataTask(with: req) { _, resp, _ in
++            let c = (resp as? HTTPURLResponse)?.statusCode ?? -1
++            DispatchQueue.main.async {
++                self.stopBusy.remove(site)
++                guard (200..<300).contains(c), let i = self.index(serial) else { return }
++                if !self.history[i].stopSentTo.contains(siteKey) { self.history[i].stopSentTo.append(siteKey) }
++                self.history[i].events.append(.init(date: Date(), text: "Sensor Stop recorded at \(base.host ?? siteKey)"))
++                self.saveHistory()
++            }
++        }.resume()
++    }
++
++    private func sendSensorStart(site: Int, url: String, secret: String) {
++        guard !startBusy.contains(site), let base = Self.baseURL(url),
++              let e = history.last, e.endedAt == nil, let start = e.activatedAt,
++              start > Date().addingTimeInterval(-20 * 86400) else { return }
++        let siteKey = base.absoluteString.lowercased()
++        guard !e.startSentTo.contains(siteKey) else { return }
++        startBusy.insert(site)
++        let iso = ISO8601DateFormatter()
++        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
++        let check = Self.request(base, "api/v1/treatments.json", query: [
++            URLQueryItem(name: "count", value: "20"),
++            URLQueryItem(name: "find[created_at][$gte]", value: iso.string(from: start.addingTimeInterval(-900))),
++            URLQueryItem(name: "find[created_at][$lte]", value: iso.string(from: start.addingTimeInterval(900))),
++        ], secret: secret)
++        let serial = e.serial, product = e.product
++        let markSent: (String) -> Void = { text in
++            if let i = self.index(serial) {
++                if !self.history[i].startSentTo.contains(siteKey) { self.history[i].startSentTo.append(siteKey) }
++                if !text.isEmpty { self.history[i].events.append(.init(date: Date(), text: text)) }
++                self.saveHistory()
++            }
++        }
++        URLSession.shared.dataTask(with: check) { data, resp, _ in
++            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
++            let list = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]]) ?? []
++            let found = list.contains { ["Sensor Start", "Sensor Change"].contains($0["eventType"] as? String ?? "") }
++            DispatchQueue.main.async {
++                guard code == 200 else { self.startBusy.remove(site); return }
++                if found { self.startBusy.remove(site); markSent(""); return }
++                var req = Self.request(base, "api/v1/treatments", secret: secret)
++                req.httpMethod = "POST"
++                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
++                req.httpBody = try? JSONSerialization.data(withJSONObject: [[
++                    "eventType": "Sensor Start",
++                    "created_at": iso.string(from: start),
++                    "notes": "\(product) sensor \(serial) (\(Self.deviceName))",
++                    "enteredBy": Self.deviceName,
++                    "sensorSerial": serial,
++                ]])
++                URLSession.shared.dataTask(with: req) { _, resp2, _ in
++                    let c2 = (resp2 as? HTTPURLResponse)?.statusCode ?? -1
++                    DispatchQueue.main.async {
++                        self.startBusy.remove(site)
++                        if (200..<300).contains(c2) { markSent("Sensor Start recorded at \(base.host ?? siteKey)") }
++                    }
++                }.resume()
++            }
++        }.resume()
++    }
++}
++
++// MARK: - Actions on Loop's Libre 3 CGM
++
++extension LibreLoopCGMManager {
++    /// True while the sensor is handed to another app (Loop does not reconnect).
++    public var mgReleased: Bool { MGLibre.shared.isReleased(state.sensorSerial) }
++
++    /// Lets go of the sensor so the MG Libre Reader app (or another app) can take it.
++    public func mgRelease() {
++        DispatchQueue.main.async {
++            guard let serial = self.state.sensorSerial else { return }
++            MGLibre.shared.setReleased(serial, true)
++            self.cancelReconnect()
++            self.monitor?.stop()
++            self.monitor = nil
++            self.connectedAt = nil
++            self.isReconnecting = false
++            if let id = self.state.peripheralID, let p = self.scanner.retrievePeripherals(withIdentifiers: [id]).first {
++                self.scanner.cancelConnection(p)
++            }
++            llog("mglibre: sensor \(serial) released to another app")
++            self.updateStatusDetail("Released to another app")
++            self.notifyStateObservers()
++        }
++    }
++
++    /// Loop reads the sensor again (after it was released).
++    public func mgTakeBack() {
++        DispatchQueue.main.async {
++            guard let serial = self.state.sensorSerial else { return }
++            MGLibre.shared.setReleased(serial, false)
++            self.updateStatusDetail(nil)
++            self.mgReconnectNow()
++        }
++    }
++
++    /// Starts a reconnect now (no waiting for the backoff).
++    public func mgReconnectNow() {
++        DispatchQueue.main.async {
++            self.lastReconnectAttemptStartedAt = nil
++            self.mgLastConnectRequestAt = nil
++            self.mgConnectFailures = 0
++            llog("mglibre: reconnect now")
++            self.scheduleReconnect()
++        }
++    }
++
++    /// Stops reading this sensor and forgets it (Loop keeps the CGM; pair or recover a sensor next).
++    public func mgDeleteSensor() {
++        DispatchQueue.main.async {
++            if let s = self.state.sensorSerial { MGLibre.shared.sensorEnded(s, reason: "Removed from Loop") }
++            self.discardSensor()
++        }
++    }
++
++    public var mgReceiverIDHex: String? {
++        state.receiverID.map { $0.map { String(format: "%02x", $0) }.joined() }
++    }
++
++    /// Records the sensor (and its expected end) in the MG Libre history.
++    func mgNoteSensor(paired: Bool = false, takenOver: Bool? = nil) {
++        guard let serial = state.sensorSerial else { return }
++        let wear = state.wearDurationMinutes.map { TimeInterval($0) * 60 } ?? LibreLoopSensorLifecycle.activeDuration
++        let end = state.activatedAt.map { $0.addingTimeInterval(wear + 12 * 3600) }
++        MGLibre.shared.sensor(serial: serial, product: state.sensorModel ?? "Libre 3", activatedAt: state.activatedAt,
++                              expectedEnd: end, receiverID: mgReceiverIDHex, paired: paired, takenOver: takenOver)
++    }
++}
+diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
+index 56e91c7..91fbf36 100644
+--- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
++++ b/LibreLoopUI/Views/LibreLoopSettingsView.swift
+@@ -33,6 +33,7 @@ struct LibreLoopSettingsView: View {
+         List {
+             sensorImageHeader
+             sensorSection
++            MGLibreSection(cgmManager: viewModel.cgmManager, replaceSensor: replaceSensor)
+             replaceSensorPromptSection
+             lastReadingSection
+             recentReadingsSection
+@@ -674,7 +675,7 @@ struct MinuteByMinuteWarningSheet: View {
+ }
+ 
+ final class LibreLoopSettingsViewModel: ObservableObject, LibreLoopStateObserver {
+-    private let cgmManager: LibreLoopCGMManager
++    let cgmManager: LibreLoopCGMManager
+ 
+     @Published private(set) var lifecycle: LibreLoopSensorLifecycle
+     @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
+diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
+new file mode 100644
+index 0000000..3f54ad0
+--- /dev/null
++++ b/LibreLoopUI/Views/MGLibreViews.swift
+@@ -0,0 +1,335 @@
++// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
++// Extra upload sites, Alarms.
++import SwiftUI
++import UIKit
++import LibreLoop
++
++/// The MG Libre section at the top of the CGM settings page.
++struct MGLibreSection: View {
++    let cgmManager: LibreLoopCGMManager
++    let replaceSensor: () -> Void
++    @ObservedObject private var mg = MGLibre.shared
++
++    var body: some View {
++        Section {
++            NavigationLink { MGLibreActionsView(cgmManager: cgmManager, replaceSensor: replaceSensor) } label: {
++                row("hand.tap", "Actions", cgmManager.mgReleased ? "Sensor handed to another app" : "Replace, recover, hand over, reconnect, snooze…",
++                    tint: cgmManager.mgReleased ? .orange : nil)
++            }
++            NavigationLink { MGLibreHistoryView() } label: {
++                row("clock.arrow.circlepath", "Sensor history", mg.history.last.map { "\($0.product) \($0.serial) · \($0.statusText)" } ?? "No sensor yet")
++            }
++            NavigationLink { MGLibreUploadsView() } label: {
++                let n = (mg.site1On ? 1 : 0) + (mg.site2On ? 1 : 0)
++                row("icloud.and.arrow.up", "Extra upload sites", n == 0 ? "Off" : n == 1 ? "1 site" : "2 sites")
++            }
++            NavigationLink { MGLibreAlarmsView() } label: {
++                row("bell.badge", "Alarms", mg.alarmsOn ? "On" : "Off")
++            }
++        } header: {
++            Text("MG Libre")
++        }
++    }
++
++    private func row(_ icon: String, _ title: String, _ detail: String, tint: Color? = nil) -> some View {
++        HStack(spacing: 12) {
++            Image(systemName: icon).frame(width: 26).foregroundStyle(tint ?? Color.accentColor)
++            VStack(alignment: .leading, spacing: 1) {
++                Text(title)
++                Text(detail).font(.caption).foregroundStyle(tint ?? .secondary).lineLimit(2)
++            }
++        }
++    }
++}
++
++// MARK: - Actions
++
++struct MGLibreActionsView: View {
++    let cgmManager: LibreLoopCGMManager
++    let replaceSensor: () -> Void
++    @ObservedObject private var mg = MGLibre.shared
++    @ObservedObject private var logger = LibreLoopFileLogger.shared
++    @State private var confirmReplace = false
++    @State private var confirmRelease = false
++    @State private var confirmDelete = false
++    @State private var note = ""
++    @State private var released = false
++
++    private var snoozed: Bool { mg.snoozedUntil.map { $0 > Date() } ?? false }
++
++    var body: some View {
++        ScrollView {
++            VStack(spacing: 14) {
++                group("Sensor") {
++                    MGBigButton(cgmManager.state.sensorSerial == nil ? "Add a new sensor" : "Replace sensor",
++                                detail: "Start a new Libre 3 / 3 Plus with an NFC scan", icon: "plus.circle.fill", tint: .blue) {
++                        confirmReplace = true
++                    }
++                    MGBigButton("Recover existing sensor",
++                                detail: "A sensor already started (by MG Libre Reader, the Libre app…): choose Recover on the next screen and enter its Receiver ID",
++                                icon: "arrow.clockwise.circle.fill", tint: .teal) {
++                        replaceSensor()
++                    }
++                    if cgmManager.state.sensorSerial != nil {
++                        if released {
++                            MGBigButton("Take the sensor back", detail: "Loop reads it again. If another app scanned it meanwhile, use Recover existing sensor instead.",
++                                        icon: "arrow.uturn.backward.circle.fill", tint: .indigo) {
++                                cgmManager.mgTakeBack(); released = false; note = "Reconnecting…"
++                            }
++                        } else {
++                            MGBigButton("Hand the sensor to MG Libre Reader", detail: "Loop lets go of it so the MG Libre Reader app (or another app) can take it",
++                                        icon: "arrow.left.arrow.right.circle.fill", tint: .indigo) {
++                                confirmRelease = true
++                            }
++                            MGBigButton("Reconnect now", detail: connectionText, icon: "antenna.radiowaves.left.and.right", tint: .green) {
++                                cgmManager.mgReconnectNow(); note = "Reconnecting…"
++                            }
++                        }
++                    }
++                }
++                if let rid = cgmManager.mgReceiverIDHex {
++                    Text("Receiver ID: \(rid) (needed to recover this sensor in another app)")
++                        .font(.footnote.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
++                }
++                group("Uploads") {
++                    MGBigButton("Upload now", detail: mg.site1On || mg.site2On ? "Send to the extra sites what they don't have yet" : "No extra upload site is on",
++                                icon: "icloud.and.arrow.up.fill", tint: .cyan) {
++                        mg.uploadPending(); note = "Uploading…"
++                    }
++                    .disabled(!(mg.site1On || mg.site2On))
++                }
++                group("Alarms") {
++                    if snoozed, let until = mg.snoozedUntil {
++                        MGBigButton("Cancel snooze", detail: "Snoozed until \(until.formatted(date: .omitted, time: .shortened))", icon: "bell.fill", tint: .orange) {
++                            mg.snoozedUntil = nil
++                        }
++                    } else {
++                        MGBigButton("Snooze alarms 30 min", icon: "bell.slash.fill", tint: .orange) { mg.snooze(minutes: 30) }
++                        MGBigButton("Snooze alarms 1 hour", icon: "bell.slash.fill", tint: .orange) { mg.snooze(minutes: 60) }
++                    }
++                }
++                group("Log") {
++                    MGBigButton("Copy the Bluetooth log", detail: "The last 300 lines, to paste in a message", icon: "doc.on.doc.fill", tint: .gray) {
++                        let lines = logger.recentLines.suffix(300)
++                        UIPasteboard.general.string = "MG Libre in Loop · Bluetooth log\n" + lines.joined(separator: "\n")
++                        note = "\(lines.count) lines copied."
++                    }
++                }
++                if cgmManager.state.sensorSerial != nil {
++                    group("Remove") {
++                        MGBigButton("Delete sensor", detail: "Stop reading \(cgmManager.state.sensorSerial ?? "") (the CGM stays in Loop)", icon: "trash.fill", tint: .red) {
++                            confirmDelete = true
++                        }
++                    }
++                }
++                if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.secondary) }
++            }
++            .padding()
++        }
++        .navigationTitle("Actions")
++        .onAppear { released = cgmManager.mgReleased }
++        .confirmationDialog("Pair a new sensor?", isPresented: $confirmReplace, titleVisibility: .visible) {
++            Button("Continue", action: replaceSensor)
++        } message: {
++            Text("Loop stops reading the current sensor and starts pairing a new one.")
++        }
++        .confirmationDialog("Hand the sensor to another app?", isPresented: $confirmRelease, titleVisibility: .visible) {
++            Button("Hand it over", role: .destructive) { cgmManager.mgRelease(); released = true; note = "Released. Loop gets no glucose from it until you take it back." }
++        } message: {
++            Text("Loop stops reading the sensor and gets no glucose from it. In MG Libre Reader: Settings › Actions › Recover existing sensor, with Receiver ID \(cgmManager.mgReceiverIDHex ?? "-"). Set Loop's glucose source back to Nightscout if Loop should keep looping.")
++        }
++        .confirmationDialog("Delete this sensor?", isPresented: $confirmDelete, titleVisibility: .visible) {
++            Button("Delete sensor", role: .destructive) { cgmManager.mgDeleteSensor(); note = "Sensor removed." }
++        } message: {
++            Text("Loop stops reading it. To read it again, use Recover existing sensor with Receiver ID \(cgmManager.mgReceiverIDHex ?? "-").")
++        }
++    }
++
++    private var connectionText: String {
++        switch cgmManager.connectionStatus {
++        case .connected: return "Connected"
++        case .reconnecting, .connecting: return "Reconnecting"
++        case .disconnected: return "Not connected"
++        case .notPaired: return "No sensor"
++        }
++    }
++
++    @ViewBuilder private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
++        VStack(alignment: .leading, spacing: 8) {
++            Text(title.uppercased()).font(.caption.bold()).foregroundStyle(.secondary).padding(.leading, 4)
++            content()
++        }
++    }
++}
++
++struct MGBigButton: View {
++    @Environment(\.isEnabled) private var enabled
++    let title: String
++    var detail: String? = nil
++    let icon: String
++    let tint: Color
++    let action: () -> Void
++
++    init(_ title: String, detail: String? = nil, icon: String, tint: Color, action: @escaping () -> Void) {
++        self.title = title; self.detail = detail; self.icon = icon; self.tint = tint; self.action = action
++    }
++
++    var body: some View {
++        Button(action: action) {
++            HStack(spacing: 14) {
++                Image(systemName: icon).font(.system(size: 30)).foregroundStyle(.white)
++                    .frame(width: 54, height: 54).background(tint, in: RoundedRectangle(cornerRadius: 14))
++                VStack(alignment: .leading, spacing: 2) {
++                    Text(title).font(.title3.bold()).foregroundStyle(.primary)
++                    if let d = detail { Text(d).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
++                }
++                Spacer(minLength: 0)
++            }
++            .padding(12)
++            .frame(maxWidth: .infinity, minHeight: 78)
++            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
++            .opacity(enabled ? 1 : 0.45)
++            .contentShape(RoundedRectangle(cornerRadius: 18))
++        }
++        .buttonStyle(.plain)
++    }
++}
++
++// MARK: - Sensor history
++
++struct MGLibreHistoryView: View {
++    @ObservedObject private var mg = MGLibre.shared
++
++    var body: some View {
++        List {
++            if mg.history.isEmpty { Text("No sensor yet.").foregroundStyle(.secondary) }
++            ForEach(mg.history.reversed()) { e in
++                NavigationLink { MGLibreSensorDetail(serial: e.serial) } label: {
++                    VStack(alignment: .leading, spacing: 3) {
++                        Text("\(e.product) · \(e.serial)").font(.headline)
++                        if let a = e.activatedAt { Text("Started \(MGSensorEntry.when(a))").font(.subheadline) }
++                        Text(e.statusText).font(.subheadline).foregroundStyle(e.endedAt == nil ? .green : .secondary)
++                        if let w = e.worn { Text("Worn \(MGSensorEntry.duration(w))").font(.footnote).foregroundStyle(.secondary) }
++                    }
++                }
++            }
++        }
++        .navigationTitle("Sensor history")
++    }
++}
++
++struct MGLibreSensorDetail: View {
++    @ObservedObject private var mg = MGLibre.shared
++    let serial: String
++
++    var body: some View {
++        Form {
++            if let e = mg.history.last(where: { $0.serial == serial }) {
++                Section("Sensor") {
++                    LabeledContent("Serial", value: e.serial)
++                    LabeledContent("Type", value: e.product)
++                    if let r = e.receiverID { LabeledContent("Receiver ID", value: r) }
++                    LabeledContent("Started by", value: e.startedByText)
++                }
++                Section("Dates") {
++                    if let a = e.activatedAt { LabeledContent("Started", value: MGSensorEntry.when(a)) }
++                    LabeledContent("First read in Loop", value: MGSensorEntry.when(e.firstPairedAt))
++                    if let x = e.expectedEnd { LabeledContent("Expected end (with 12 h grace)", value: MGSensorEntry.when(x)) }
++                    if let end = e.endedAt { LabeledContent("Ended", value: MGSensorEntry.when(end)) }
++                    if let w = e.worn { LabeledContent(e.endedAt == nil ? "Worn so far" : "Worn", value: MGSensorEntry.duration(w)) }
++                    if let r = e.endReason { LabeledContent("How it ended", value: r) }
++                }
++                if !e.events.isEmpty {
++                    Section("Log") {
++                        ForEach(Array(e.events.enumerated().reversed()), id: \.offset) { _, ev in
++                            VStack(alignment: .leading) {
++                                Text(ev.text)
++                                Text(MGSensorEntry.when(ev.date)).font(.caption).foregroundStyle(.secondary)
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        .navigationTitle(serial)
++    }
++}
++
++// MARK: - Extra upload sites
++
++struct MGLibreUploadsView: View {
++    @ObservedObject private var mg = MGLibre.shared
++
++    var body: some View {
++        Form {
++            Section {
++                Toggle("Upload readings", isOn: $mg.site1On)
++                TextField("Site URL (Nightscout or bg.inforap.com)", text: $mg.site1URL)
++                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
++                MGRevealableField(title: "API secret or token", text: $mg.site1Secret)
++                if !mg.status1.isEmpty { Text("Last upload: \(mg.status1)").font(.footnote) }
++            } header: { Text("Site 1") }
++            Section {
++                Toggle("Upload readings", isOn: $mg.site2On)
++                TextField("Site URL (Nightscout or bg.inforap.com)", text: $mg.site2URL)
++                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
++                MGRevealableField(title: "API secret or token", text: $mg.site2Secret)
++                if !mg.status2.isEmpty { Text("Last upload: \(mg.status2)").font(.footnote) }
++            } header: { Text("Site 2") } footer: {
++                Text("Sent directly by the sensor reader, separately from Loop's own services (Nightscout, second site, Tidepool): every reading (one a minute), the last 24 hours when a site is turned on, what a site missed while it was down, and each sensor's Sensor Start and Sensor Stop. Don't put a site here that Loop's services already upload to.")
++            }
++        }
++        .navigationTitle("Extra upload sites")
++    }
++}
++
++/// A password field with an eye button to show what was typed.
++struct MGRevealableField: View {
++    let title: String
++    @Binding var text: String
++    @State private var shown = false
++
++    var body: some View {
++        HStack {
++            Group {
++                if shown { TextField(title, text: $text) } else { SecureField(title, text: $text) }
++            }
++            .textInputAutocapitalization(.never).autocorrectionDisabled()
++            Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye") }.buttonStyle(.borderless)
++        }
++    }
++}
++
++// MARK: - Alarms
++
++struct MGLibreAlarmsView: View {
++    @ObservedObject private var mg = MGLibre.shared
++
++    private func stepper(_ label: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
++        Stepper(value: value, in: range, step: mg.mmol ? 18.0182 / 10 * 2 : 5) {
++            HStack { Text(label); Spacer(); Text("\(mg.format(value.wrappedValue)) \(mg.unitLabel)").monospacedDigit() }
++        }
++    }
++
++    var body: some View {
++        Form {
++            Section {
++                Toggle("Alarms", isOn: $mg.alarmsOn)
++                Toggle("Show mmol/L", isOn: $mg.mmol)
++            } footer: {
++                Text("Phone notifications from Loop for low, high and no reading, from every sensor reading (one a minute). Keep Loop's notifications on, with Time Sensitive allowed in Focus.")
++            }
++            Section("Levels") {
++                stepper("Urgent low", $mg.urgentLow, 40...80)
++                stepper("Low", $mg.low, 50...120)
++                stepper("High", $mg.high, 120...400)
++            }
++            Section("No reading") {
++                Stepper(value: $mg.noDataMin, in: 10...60, step: 5) {
++                    HStack { Text("After (min)"); Spacer(); Text("\(mg.noDataMin)").monospacedDigit() }
++                }
++            }
++        }
++        .navigationTitle("Alarms")
++    }
++}
