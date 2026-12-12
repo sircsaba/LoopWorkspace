@@ -2225,8 +2225,8 @@ index 0000000..27c7a88
 +        case 2?: return "↑"
 +        case 1?: return "↗"
 +        case 0?: return "→"
-+        case -1?: return "↘"
-+        case -2?: return "↓"
++        case .some(-1): return "↘"
++        case .some(-2): return "↓"
 +        default: return ""
 +        }
 +    }
