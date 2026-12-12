@@ -390,10 +390,10 @@ index d6cd42e..c44236b 100644
      // map; dropping it tears the BLE connection down.
 diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
 new file mode 100644
-index 0000000..3f42e0d
+index 0000000..54a72fb
 --- /dev/null
 +++ b/LibreLoop/Sensor/MGLibre.swift
-@@ -0,0 +1,1158 @@
+@@ -0,0 +1,1174 @@
 +// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
 +// of LibreLoop (which reads the sensor and gives Loop every reading).
 +//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
@@ -505,6 +505,8 @@ index 0000000..3f42e0d
 +    /// -1: until the old sensor ends, its 12-hour grace period included).
 +    @Published public var overlapHoldMinutes: Int { didSet { d.set(overlapHoldMinutes, forKey: "mglibre.holdMin") } }
 +    @Published public internal(set) var nsStatus = ""
++    /// Newest reading taken from the Nightscout-style site (shown at the top of the CGM page).
++    @Published public internal(set) var nsLatest: MGReading?
 +    @Published public internal(set) var overlapStatus = ""
 +    public var nsConfigured: Bool { Self.baseURL(nsURL) != nil || Self.baseURL(nsBackupURL) != nil }
 +
@@ -1223,7 +1225,21 @@ index 0000000..3f42e0d
 +                                         firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil)))
 +                }
 +                samples.sort { $0.date < $1.date }
-+                DispatchQueue.main.async { self.mgNSLastDate = newest }
++                DispatchQueue.main.async {
++                    self.mgNSLastDate = newest
++                    if let l = samples.last {
++                        let t: Int?
++                        switch l.trend {
++                        case .upUpUp?: t = 2
++                        case .upUp?, .up?: t = 1
++                        case .flat?: t = 0
++                        case .down?, .downDown?: t = -1
++                        case .downDownDown?: t = -2
++                        default: t = nil
++                        }
++                        MGLibre.shared.nsLatest = MGReading(date: l.date, mgdl: l.quantity.doubleValue(for: .milligramsPerDeciliter), trend: t, lifeCount: 0)
++                    }
++                }
 +                let last = samples.last.map { $0.date.formatted(date: .omitted, time: .shortened) } ?? "nothing new"
 +                MGLibre.shared.setNSStatus("OK at \(Date().formatted(date: .omitted, time: .shortened)) from \(base.host ?? "site"): \(samples.count) new, last \(last)")
 +                if !samples.isEmpty { llog("mglibre nightscout: \(samples.count) reading(s) from \(base.host ?? "")") }
@@ -1623,7 +1639,7 @@ index d00eaf0..333e696 100644
      }
  
 diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
-index 56e91c7..91fbf36 100644
+index 56e91c7..2ef2941 100644
 --- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
 +++ b/LibreLoopUI/Views/LibreLoopSettingsView.swift
 @@ -33,6 +33,7 @@ struct LibreLoopSettingsView: View {
@@ -1634,7 +1650,20 @@ index 56e91c7..91fbf36 100644
              replaceSensorPromptSection
              lastReadingSection
              recentReadingsSection
-@@ -674,7 +675,7 @@ struct MinuteByMinuteWarningSheet: View {
+@@ -93,8 +94,11 @@ struct LibreLoopSettingsView: View {
+                     Image(uiImage: uiImage)
+                         .resizable()
+                         .aspectRatio(contentMode: .fit)
+-                        .frame(width: 150, height: 150)
++                        .frame(width: 64, height: 64)
+                 }
++                // MG Libre: the current reading, large, in range colors, with its age.
++                MGCurrentGlucoseView(cgmManager: viewModel.cgmManager,
++                                     mmol: displayGlucosePreference.unit.unitString.contains("mol"))
+                 Spacer()
+             }
+             .listRowBackground(Color.clear)
+@@ -674,7 +678,7 @@ struct MinuteByMinuteWarningSheet: View {
  }
  
  final class LibreLoopSettingsViewModel: ObservableObject, LibreLoopStateObserver {
@@ -1645,10 +1674,10 @@ index 56e91c7..91fbf36 100644
      @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
 diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
 new file mode 100644
-index 0000000..9aa7aa5
+index 0000000..27c7a88
 --- /dev/null
 +++ b/LibreLoopUI/Views/MGLibreViews.swift
-@@ -0,0 +1,511 @@
+@@ -0,0 +1,585 @@
 +// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
 +// Extra upload sites, Alarms.
 +import SwiftUI
@@ -2157,6 +2186,80 @@ index 0000000..9aa7aa5
 +            Button("Release the old sensor now", role: .destructive) { cgmManager.mgEndOverlap("released by hand"); tick += 1 }
 +        } header: { Text("Old sensor (backup)") } footer: {
 +            Text("Use the old sensor if the new one reads wrong (bleeding, compression…); its release countdown stops while Loop uses it.")
++        }
++    }
++}
++
++// MARK: - Current reading at the top of the CGM page
++
++struct MGCurrentGlucoseView: View {
++    let cgmManager: LibreLoopCGMManager
++    let mmol: Bool
++    @ObservedObject private var mg = MGLibre.shared
++
++    /// The newest reading: from the sensor (or old sensor) or from the Nightscout-style site.
++    private var reading: (MGReading, String)? {
++        let bt = mg.latest.map { ($0, cgmManager.mgOverlapUsesOld ? "Old sensor" : "Sensor") }
++        let ns = mg.nsLatest.map { ($0, "Nightscout") }
++        switch (bt, ns) {
++        case let (b?, n?): return n.0.date > b.0.date ? n : b
++        case let (b?, nil): return b
++        case let (nil, n?): return n
++        default: return nil
++        }
++    }
++
++    private func value(_ mgdl: Double) -> String {
++        mmol ? String(format: "%.1f", mgdl / 18.0182) : String(Int(mgdl.rounded()))
++    }
++
++    private func color(_ mgdl: Double) -> Color {
++        if mgdl < mg.low { return .red }
++        if mgdl <= 180 { return .green }
++        if mgdl < mg.high { return .yellow }
++        return .orange
++    }
++
++    private func arrow(_ t: Int?) -> String {
++        switch t {
++        case 2?: return "↑"
++        case 1?: return "↗"
++        case 0?: return "→"
++        case -1?: return "↘"
++        case -2?: return "↓"
++        default: return ""
++        }
++    }
++
++    private func age(_ date: Date, now: Date) -> (String, Color) {
++        let m = Int(now.timeIntervalSince(date) / 60)
++        let text = m < 1 ? "now" : m < 60 ? "\(m) min ago" : "\(m / 60) h \(m % 60) min ago"
++        return (text, m >= 15 ? .red : m >= 6 ? .orange : .primary)
++    }
++
++    var body: some View {
++        TimelineView(.periodic(from: .now, by: 15)) { ctx in
++            if let (r, source) = reading {
++                let old = ctx.date.timeIntervalSince(r.date) > 15 * 60
++                let (ageText, ageColor) = age(r.date, now: ctx.date)
++                VStack(alignment: .leading, spacing: 2) {
++                    HStack(alignment: .firstTextBaseline, spacing: 6) {
++                        Text(value(r.mgdl))
++                            .font(.system(size: 54, weight: .bold, design: .rounded))
++                            .foregroundStyle(old ? Color.secondary : color(r.mgdl))
++                            .strikethrough(old)
++                        Text(arrow(r.trend))
++                            .font(.system(size: 40, weight: .heavy))
++                            .foregroundStyle(old ? Color.secondary : color(r.mgdl))
++                        Text(mmol ? "mmol/L" : "mg/dL").font(.subheadline).foregroundStyle(.secondary)
++                    }
++                    Text(ageText).font(.title3.weight(.semibold)).foregroundStyle(ageColor)
++                    Text("\(r.date.formatted(date: .omitted, time: .shortened)) · \(source)")
++                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary.opacity(0.85))
++                }
++            } else {
++                Text("No reading yet").font(.title3).foregroundStyle(.secondary)
++            }
 +        }
 +    }
 +}
