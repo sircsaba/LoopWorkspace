@@ -39,6 +39,14 @@ Also: connect requests are rate-limited with a 2–60 s backoff after a failed c
 - The Recover screen now fills in the last sensor's Receiver ID, and the Recover existing
   sensor button on the scan screen is a full-size button away from Start pairing.
 
+## Sensor error vs signal loss
+
+- Sensor error: the sensor is connected and sends its packet every minute, but with no glucose
+  value (not displayable). Loop's pill shows "Sensor Error", the sensor bar "Sensor error · Check
+  again in 10 min", and the MG Libre header "Sensor error: check again in 10 minutes", like the
+  Libre app. It clears by itself; no re-scan.
+- Signal loss: no packets at all (Bluetooth out of range or dropped).
+
 ## Moving the sensor between MG Libre Reader and Loop (same phone, no scan)
 
 Both apps share a private keychain group (`TEAMID.com.inforap.mglibre.shared`, from
