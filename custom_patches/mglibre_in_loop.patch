@@ -221,10 +221,24 @@ index 34d6e06..ed68f52 100644
  
      /// Diagnostic (event-driven, NO timer): called when the user opens the CGM
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 8baa186..ce42132 100644
+index 8baa186..6ea75fa 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-@@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
+@@ -69,6 +69,13 @@ extension LibreLoopCGMManager {
+     public func applyNFCResponse(_ response: LibreLoopPairingService.NFCResponse) {
+         llog("NFC response applied: serial=\(response.sensorSerial) receiverID=\(String(format: "0x%08x", response.receiverID)) bleAddress=\(response.bleAddress ?? "nil") blePIN bytes=\(response.blePIN.count)")
+         cancelReconnect()
++        // MG Libre: recovering the sensor that is still kept as the "old sensor" (Recover after a
++        // silent spell): stop the old-sensor reader, or two readers fight over one sensor and the
++        // link keeps connecting and dropping.
++        if let o = mgOverlap, o.old.serial == response.sensorSerial {
++            llog("overlap: the recovered sensor is the old one; stopping the old-sensor reader")
++            mgEndOverlap("same sensor recovered", sameSensor: true)
++        }
+         var newState = state
+         newState.receiverID = withUnsafeBytes(of: response.receiverID.littleEndian) { Data($0) }
+         // Persist the receiver identity app-wide (fixed Keychain key) so it
+@@ -133,6 +140,9 @@ extension LibreLoopCGMManager {
          setState(newState)
  
          emitSensorStartEvent(for: newState)
@@ -234,7 +248,7 @@ index 8baa186..ce42132 100644
  
          // New sensor — re-evaluate attention from scratch.
          lastSensorAttention = nil
-@@ -146,7 +149,7 @@ extension LibreLoopCGMManager {
+@@ -146,7 +156,7 @@ extension LibreLoopCGMManager {
      /// data to a specific sensor session. Without it, Loop has no record
      /// of when the Libre 3 session began other than inference from the
      /// first sample timestamp.
@@ -243,7 +257,7 @@ index 8baa186..ce42132 100644
          guard let serial = newState.sensorSerial, let activatedAt = newState.activatedAt else { return }
          let lifetime = newState.wearDurationMinutes.map { TimeInterval($0) * 60 }
              ?? LibreLoopSensorLifecycle.activeDuration
-@@ -186,6 +189,16 @@ extension LibreLoopCGMManager {
+@@ -186,6 +196,16 @@ extension LibreLoopCGMManager {
          }
          self.monitor = monitor
          self.connectedAt = Date()
@@ -260,7 +274,7 @@ index 8baa186..ce42132 100644
          // Fresh session: hasn't streamed a reading yet. Drives the
          // connect→no-stream livelock accounting in handleMonitorDisconnect.
          self.currentSessionProducedData = false
-@@ -362,6 +375,7 @@ extension LibreLoopCGMManager {
+@@ -362,6 +382,7 @@ extension LibreLoopCGMManager {
          }
          if ends {
              events.append(PersistedCgmEvent(date: Date(), type: .sensorEnd, deviceIdentifier: serial))
@@ -268,7 +282,7 @@ index 8baa186..ce42132 100644
          }
  
          var updated = state
-@@ -515,7 +529,12 @@ extension LibreLoopCGMManager {
+@@ -515,7 +536,12 @@ extension LibreLoopCGMManager {
          // Mark that this monitor session has actually streamed — a healthy
          // disconnect, not a connect→arm-fail cycle (see handleMonitorDisconnect).
          currentSessionProducedData = true
@@ -281,7 +295,7 @@ index 8baa186..ce42132 100644
          // Now that we have a confirmed realtime reading, we know the
          // sensor's current lifecount and can issue a sensible-range backfill
          // request (lifecount=0 is silently ignored by the sensor).
-@@ -583,6 +602,7 @@ extension LibreLoopCGMManager {
+@@ -583,6 +609,7 @@ extension LibreLoopCGMManager {
              updated.firstReadingAt = sample.date
          }
          setState(updated)
@@ -289,7 +303,7 @@ index 8baa186..ce42132 100644
  
          notifyStateObservers()
  
-@@ -618,6 +638,16 @@ extension LibreLoopCGMManager {
+@@ -618,6 +645,16 @@ extension LibreLoopCGMManager {
          }
  
          let isDisplayOnly = !sample.isActionable
@@ -306,7 +320,7 @@ index 8baa186..ce42132 100644
  
          if !state.experimentalMinuteByMinuteForwarding,
             let last = state.latestForwardedToLoopAt,
-@@ -748,6 +778,7 @@ extension LibreLoopCGMManager {
+@@ -748,6 +785,7 @@ extension LibreLoopCGMManager {
              backfillForwardedLifeCounts.insert(sample.lifeCount)
          }
          recordBackfillSamples(displaySamples)
@@ -314,7 +328,7 @@ index 8baa186..ce42132 100644
          if !newSamples.isEmpty {
              delegateQueue?.async { [weak self] in
                  guard let self else { return }
-@@ -935,6 +966,7 @@ extension LibreLoopCGMManager {
+@@ -935,6 +973,7 @@ extension LibreLoopCGMManager {
              llog("reconnect: no saved state; not scheduling")
              return
          }
@@ -322,7 +336,7 @@ index 8baa186..ce42132 100644
          // (Re-)arm the CB connect intent first, before any debounce.
          // We should NEVER sit "disconnected with no CB intent
          // pending" -- otherwise the peripheral returning to range
-@@ -961,7 +993,9 @@ extension LibreLoopCGMManager {
+@@ -961,7 +1000,9 @@ extension LibreLoopCGMManager {
          //    .disconnected.
          if let peripheralID = state.peripheralID,
             let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
@@ -333,7 +347,7 @@ index 8baa186..ce42132 100644
              llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
              scanner.requestConnect(peripheral)
          }
-@@ -1070,9 +1104,64 @@ extension LibreLoopCGMManager {
+@@ -1070,9 +1111,64 @@ extension LibreLoopCGMManager {
              return
          }
          llog("connected \(connectedAt.map { Int(Date().timeIntervalSince($0)) } ?? -1)s with no data; forcing disconnect to recover")
@@ -398,7 +412,7 @@ index 8baa186..ce42132 100644
      private func runReconnectOnce() async {
          guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
              return
-@@ -1100,7 +1189,8 @@ extension LibreLoopCGMManager {
+@@ -1100,7 +1196,8 @@ extension LibreLoopCGMManager {
                  blePIN: blePIN,
                  phase5RawKey: cachedPhase5,
                  appIdentity: cachedKeys?.appIdentity,
@@ -408,7 +422,7 @@ index 8baa186..ce42132 100644
              ) { [weak self] stage in
                  llog("reconnect stage: \(String(describing: stage))")
                  self?.updateStatusDetail(Self.statusText(for: stage))
-@@ -1183,7 +1273,7 @@ extension LibreLoopCGMManager {
+@@ -1183,7 +1280,7 @@ extension LibreLoopCGMManager {
          Task { await delegate?.issueAlert(alert) }
      }
  
@@ -479,10 +493,10 @@ index d6cd42e..c44236b 100644
      // map; dropping it tears the BLE connection down.
 diff --git a/LibreLoop/Sensor/MGLibre.swift b/LibreLoop/Sensor/MGLibre.swift
 new file mode 100644
-index 0000000..54a72fb
+index 0000000..c4279a6
 --- /dev/null
 +++ b/LibreLoop/Sensor/MGLibre.swift
-@@ -0,0 +1,1174 @@
+@@ -0,0 +1,1182 @@
 +// MG Libre extras for Loop's Libre 3 CGM: the features of the MG Libre Reader app, added on top
 +// of LibreLoop (which reads the sensor and gives Loop every reading).
 +//   - sensor history (started, ended, how, time worn) and Sensor Start / Sensor Stop on the sites
@@ -1517,9 +1531,17 @@ index 0000000..54a72fb
 +        o.start()
 +    }
 +
-+    public func mgEndOverlap(_ why: String) {
++    public func mgEndOverlap(_ why: String, sameSensor: Bool = false) {
 +        guard let o = mgOverlap else { return }
 +        llog("overlap: ended (\(why))")
++        if sameSensor {
++            // The "old" sensor is the one being recovered: it is not ended and must not be removed.
++            MGLibre.shared.setOverlapStatus("")
++            o.stop()
++            mgOverlap = nil
++            notifyStateObservers()
++            return
++        }
 +        MGLibre.shared.log(o.old.serial, "Let go: \(why)")
 +        MGLibre.shared.sensorEnded(o.old.serial, reason: "Replaced (\(why))")
 +        MGLibre.shared.setOverlapStatus("")
