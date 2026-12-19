@@ -29,6 +29,16 @@ In Loop › Settings › CGM (shown as "MG Libre · FreeStyle Libre 3 / 3+"), se
 Also: connect requests are rate-limited with a 2–60 s backoff after a failed connect (the
 "Device is invalid" loop that crashed MG Libre Reader 0.1.7).
 
+## Sensor connected but silent
+
+- Some sensors stop sending readings while Bluetooth stays connected and the saved keys are
+  still accepted. Loop drops the link after 6 min of silence and reconnects. If the sensor is
+  still silent after the reconnect, Loop raises a "Sensor not sending readings" alert.
+- Fix: Actions › Re-scan this sensor (NFC scan of the same sensor with its saved Receiver ID:
+  new keys, no warm-up, nothing to type).
+- The Recover screen now fills in the last sensor's Receiver ID, and the Recover existing
+  sensor button on the scan screen is a full-size button away from Start pairing.
+
 ## Moving the sensor between MG Libre Reader and Loop (same phone, no scan)
 
 Both apps share a private keychain group (`TEAMID.com.inforap.mglibre.shared`, from

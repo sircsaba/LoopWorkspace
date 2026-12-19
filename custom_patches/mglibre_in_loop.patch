@@ -67,7 +67,7 @@ index 3b53507..b32bacc 100644
  				FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */,
  				CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */,
 diff --git a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
-index 34d6e06..e7332c4 100644
+index 34d6e06..ed68f52 100644
 --- a/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 +++ b/LibreLoop/LibreLoopCGMManager/LibreLoopCGMManager.swift
 @@ -8,7 +8,7 @@ import UIKit
@@ -79,7 +79,7 @@ index 34d6e06..e7332c4 100644
      public static let healthKitStorageDelay: TimeInterval = 0
  
      public var localizedTitle: String { Self.localizedTitle }
-@@ -54,6 +54,16 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -54,6 +54,20 @@ public final class LibreLoopCGMManager: CGMManager {
      /// the link, which fires didDisconnect, which schedules the next
      /// attempt. CB itself handles the wait-for-reachability.
      var reconnectAttempt: Task<Void, Never>?
@@ -91,12 +91,34 @@ index 34d6e06..e7332c4 100644
 +    var mgFailRetryPending = false
 +    /// MG Libre: the old sensor still read while a new one warms up.
 +    var mgOverlap: MGOverlap?
++    /// Connected-but-mute run: forced disconnects in a row with no new reading.
++    var mgMuteStreak = 0
++    var mgMuteStreakReading: Date?
++    var mgMuteAlerted = false
 +    /// MG Libre: newest reading taken from the Nightscout-style site.
 +    var mgNSLastDate: Date?
      /// Set once the CGM has been deleted. The BLE central is now shared across
      /// manager lifetimes, so a deleted manager must stop driving it — otherwise
      /// its reconnect loop re-establishes a session that collides with the
-@@ -364,6 +374,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -81,7 +95,7 @@ public final class LibreLoopCGMManager: CGMManager {
+ 
+     /// How long a live link may stay silent before we treat the sensor as
+     /// mute and force a disconnect to recover (see `isConnectedButMute`).
+-    static let muteForceDisconnectInterval: TimeInterval = 11 * 60
++    static let muteForceDisconnectInterval: TimeInterval = 6 * 60
+ 
+     /// Pure BLE connection state. Does NOT incorporate data-freshness
+     /// signals; those belong in the lifecycle bar / Last Reading card so
+@@ -261,7 +275,7 @@ public final class LibreLoopCGMManager: CGMManager {
+     /// Anything left standing in Loop's AlertStore replays on every app launch,
+     /// so this must list every alert we can issue.
+     static var allAlertIdentifiers: [Alert.AlertIdentifier] {
+-        LibreLoopExpiryAlerts.allIdentifiers + [sensorAttentionAlertID, needsReScanAlertID]
++        LibreLoopExpiryAlerts.allIdentifiers + [sensorAttentionAlertID, needsReScanAlertID, mgMuteAlertID]
+     }
+     /// Cap on the exponential reconnect backoff (seconds) so a persistently
+     /// failing/marginal link doesn't hammer the radio and drain the battery.
+@@ -364,6 +378,7 @@ public final class LibreLoopCGMManager: CGMManager {
          // deviceIdentifier still resolves to the session that's ending.
          // Matches the .sensorStart we emitted at pairing time so Loop's
          // CgmEventStore has a clean session boundary.
@@ -104,7 +126,7 @@ index 34d6e06..e7332c4 100644
          if let serial = state.sensorSerial, !state.sensorEndRecorded {
              let event = PersistedCgmEvent(
                  date: Date(),
-@@ -409,8 +420,10 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -409,8 +424,10 @@ public final class LibreLoopCGMManager: CGMManager {
      public let isOnboarded = true
  
      public var appURL: URL? { nil }
@@ -117,7 +139,7 @@ index 34d6e06..e7332c4 100644
      public var managedDataInterval: TimeInterval? { nil }
      public var glucoseDisplay: GlucoseDisplayable? {
          guard let sample = state.latestSample else { return nil }
-@@ -575,6 +588,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -575,6 +592,7 @@ public final class LibreLoopCGMManager: CGMManager {
              // is pure noise (and historically participated in a
              // central.connect re-fire loop during the handshake
              // window).
@@ -125,7 +147,7 @@ index 34d6e06..e7332c4 100644
              if p.identifier == self.state.peripheralID, self.reconnectAttempt == nil {
                  self.lastReconnectAttemptStartedAt = nil
                  self.scheduleReconnect()
-@@ -588,10 +602,21 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -588,10 +606,21 @@ public final class LibreLoopCGMManager: CGMManager {
              // flight. A failed connect means no session was built, so
              // there's nothing in flight to unwind anyway.
              if p.identifier == self.state.peripheralID {
@@ -148,7 +170,7 @@ index 34d6e06..e7332c4 100644
              // Don't cancel the in-flight handshake Task. Cancelling only
              // the wrapper Task left LibreLoopPairingService.reconnect()
              // running (it isn't cancellation-aware) AND cleared the
-@@ -623,6 +648,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -623,6 +652,7 @@ public final class LibreLoopCGMManager: CGMManager {
              }
          case .connectionEvent(let e, let p):
              llog("connection event: \(e.rawValue) peripheral=\(p.identifier.uuidString)")
@@ -156,7 +178,7 @@ index 34d6e06..e7332c4 100644
              if p.identifier == self.state.peripheralID {
                  if e == .peerDisconnected, self.monitor != nil {
                      self.handleMonitorDisconnect()
-@@ -641,7 +667,9 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -641,7 +671,9 @@ public final class LibreLoopCGMManager: CGMManager {
              // only fires for an already-paired sensor.
              if let id = self.state.peripheralID, d.id == id {
                  llog("ble: didDiscover \(d.id.uuidString) rssi=\(d.rssi) (our sensor advertising)")
@@ -167,7 +189,7 @@ index 34d6e06..e7332c4 100644
                      self.scanner.requestConnect(d.peripheral)
                  }
              }
-@@ -774,6 +802,7 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -774,6 +806,7 @@ public final class LibreLoopCGMManager: CGMManager {
              _ = scanner
              scheduleReconnect()
          }
@@ -175,7 +197,7 @@ index 34d6e06..e7332c4 100644
      }
  
      public func fetchNewDataIfNeeded(_ completion: @escaping (CGMReadingResult) -> Void) {
-@@ -790,15 +819,21 @@ public final class LibreLoopCGMManager: CGMManager {
+@@ -790,15 +823,21 @@ public final class LibreLoopCGMManager: CGMManager {
          //      while the BLE link stays up (a firmware glitch CB can't
          //      detect). Force a disconnect; the didDisconnect event drives
          //      scheduleReconnect, so recovery is fully automatic.
@@ -199,7 +221,7 @@ index 34d6e06..e7332c4 100644
  
      /// Diagnostic (event-driven, NO timer): called when the user opens the CGM
 diff --git a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
-index 8baa186..0d0c0d7 100644
+index 8baa186..ce42132 100644
 --- a/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 +++ b/LibreLoop/Pairing/LibreLoopCGMManager+Pairing.swift
 @@ -133,6 +133,9 @@ extension LibreLoopCGMManager {
@@ -246,9 +268,11 @@ index 8baa186..0d0c0d7 100644
          }
  
          var updated = state
-@@ -516,6 +530,10 @@ extension LibreLoopCGMManager {
+@@ -515,7 +529,12 @@ extension LibreLoopCGMManager {
+         // Mark that this monitor session has actually streamed — a healthy
          // disconnect, not a connect→arm-fail cycle (see handleMonitorDisconnect).
          currentSessionProducedData = true
++        DispatchQueue.main.async { [weak self] in self?.mgMuteReset() }
          recordSample(sample)
 +        // MG Libre: every usable reading (Loop itself gets them at its ~5-min cadence).
 +        if !sample.hasBlockingIssue {
@@ -257,7 +281,7 @@ index 8baa186..0d0c0d7 100644
          // Now that we have a confirmed realtime reading, we know the
          // sensor's current lifecount and can issue a sensible-range backfill
          // request (lifecount=0 is silently ignored by the sensor).
-@@ -583,6 +601,7 @@ extension LibreLoopCGMManager {
+@@ -583,6 +602,7 @@ extension LibreLoopCGMManager {
              updated.firstReadingAt = sample.date
          }
          setState(updated)
@@ -265,7 +289,7 @@ index 8baa186..0d0c0d7 100644
  
          notifyStateObservers()
  
-@@ -618,6 +637,16 @@ extension LibreLoopCGMManager {
+@@ -618,6 +638,16 @@ extension LibreLoopCGMManager {
          }
  
          let isDisplayOnly = !sample.isActionable
@@ -282,7 +306,7 @@ index 8baa186..0d0c0d7 100644
  
          if !state.experimentalMinuteByMinuteForwarding,
             let last = state.latestForwardedToLoopAt,
-@@ -748,6 +777,7 @@ extension LibreLoopCGMManager {
+@@ -748,6 +778,7 @@ extension LibreLoopCGMManager {
              backfillForwardedLifeCounts.insert(sample.lifeCount)
          }
          recordBackfillSamples(displaySamples)
@@ -290,7 +314,7 @@ index 8baa186..0d0c0d7 100644
          if !newSamples.isEmpty {
              delegateQueue?.async { [weak self] in
                  guard let self else { return }
-@@ -935,6 +965,7 @@ extension LibreLoopCGMManager {
+@@ -935,6 +966,7 @@ extension LibreLoopCGMManager {
              llog("reconnect: no saved state; not scheduling")
              return
          }
@@ -298,7 +322,7 @@ index 8baa186..0d0c0d7 100644
          // (Re-)arm the CB connect intent first, before any debounce.
          // We should NEVER sit "disconnected with no CB intent
          // pending" -- otherwise the peripheral returning to range
-@@ -961,7 +992,9 @@ extension LibreLoopCGMManager {
+@@ -961,7 +993,9 @@ extension LibreLoopCGMManager {
          //    .disconnected.
          if let peripheralID = state.peripheralID,
             let peripheral = scanner.retrievePeripherals(withIdentifiers: [peripheralID]).first,
@@ -309,7 +333,72 @@ index 8baa186..0d0c0d7 100644
              llog("ble: requesting connect \(peripheral.identifier.uuidString) (peripheral state=\(peripheral.state.rawValue))")
              scanner.requestConnect(peripheral)
          }
-@@ -1100,7 +1133,8 @@ extension LibreLoopCGMManager {
+@@ -1070,9 +1104,64 @@ extension LibreLoopCGMManager {
+             return
+         }
+         llog("connected \(connectedAt.map { Int(Date().timeIntervalSince($0)) } ?? -1)s with no data; forcing disconnect to recover")
++        // MG Libre: a sensor that stays mute across reconnects with the saved keys
++        // only comes back with a fresh NFC scan (same Receiver ID, new keys).
++        let last = state.latestReadingTimestamp
++        if mgMuteStreak > 0, mgMuteStreakReading == last { mgMuteStreak += 1 } else { mgMuteStreak = 1 }
++        mgMuteStreakReading = last
++        llog("mute: streak \(mgMuteStreak)")
++        if let serial = state.sensorSerial { MGLibre.shared.log(serial, "Connected but no readings (\(mgMuteStreak)): reconnecting") }
++        if mgMuteStreak >= 2, !mgMuteAlerted {
++            mgMuteAlerted = true
++            issueMuteReScanAlert()
++        }
+         scanner.cancelConnection(peripheral)
+     }
+ 
++    /// Called (on main) when a reading arrives: the mute run is over.
++    func mgMuteReset() {
++        guard mgMuteStreak > 0 || mgMuteAlerted else { return }
++        mgMuteStreak = 0
++        mgMuteStreakReading = nil
++        if mgMuteAlerted {
++            mgMuteAlerted = false
++            let id = Alert.Identifier(managerIdentifier: pluginIdentifier, alertIdentifier: Self.mgMuteAlertID)
++            let delegate = cgmManagerDelegate
++            Task { await delegate?.retractAlert(identifier: id) }
++        }
++    }
++
++    static let mgMuteAlertID: Alert.AlertIdentifier = "mgSensorMuteReScan"
++
++    private func issueMuteReScanAlert() {
++        let delegate = cgmManagerDelegate
++        let identifier = Alert.Identifier(managerIdentifier: pluginIdentifier, alertIdentifier: Self.mgMuteAlertID)
++        let title = "Sensor not sending readings"
++        let body = "Bluetooth is connected but the sensor sends nothing. In Loop: tap the glucose value › Actions › Re-scan this sensor, then hold the phone to the sensor."
++        let alert = Alert(
++            identifier: identifier,
++            foregroundContent: .init(title: title, body: body, acknowledgeActionButtonLabel: "OK"),
++            backgroundContent: .init(title: title, body: body, acknowledgeActionButtonLabel: "OK"),
++            trigger: .immediate,
++            interruptionLevel: .timeSensitive
++        )
++        Task { await delegate?.issueAlert(alert) }
++    }
++
++    /// MG Libre: stop the stuck link and return the Receiver ID for a quick
++    /// re-scan of the same sensor (NFC switch-receiver, fresh keys).
++    @MainActor
++    public func mgPrepareQuickRescan() -> UInt32? {
++        guard let rid = Self.receiverIDFromState(state.receiverID) else { return nil }
++        llog("quick re-scan: same sensor \(state.sensorSerial ?? "nil") receiverID=\(String(format: "0x%08x", rid))")
++        cancelReconnect()
++        monitor?.stop()
++        monitor = nil
++        isReconnecting = false
++        if let serial = state.sensorSerial { MGLibre.shared.log(serial, "Re-scanned (same sensor, new keys)") }
++        return rid
++    }
++
+     private func runReconnectOnce() async {
+         guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
+             return
+@@ -1100,7 +1189,8 @@ extension LibreLoopCGMManager {
                  blePIN: blePIN,
                  phase5RawKey: cachedPhase5,
                  appIdentity: cachedKeys?.appIdentity,
@@ -319,7 +408,7 @@ index 8baa186..0d0c0d7 100644
              ) { [weak self] stage in
                  llog("reconnect stage: \(String(describing: stage))")
                  self?.updateStatusDetail(Self.statusText(for: stage))
-@@ -1183,7 +1217,7 @@ extension LibreLoopCGMManager {
+@@ -1183,7 +1273,7 @@ extension LibreLoopCGMManager {
          Task { await delegate?.issueAlert(alert) }
      }
  
@@ -1582,7 +1671,7 @@ index 637994f..d84a9e8 100644
  	<string>LibreLoopCGMManager</string>
  	<key>com.loopkit.Loop.DeviceManufacturer</key>
 diff --git a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
-index d00eaf0..333e696 100644
+index d00eaf0..fbd1154 100644
 --- a/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
 +++ b/LibreLoopUI/LibreLoopCGMManager/LibreLoopUICoordinator.swift
 @@ -45,13 +45,42 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
@@ -1629,7 +1718,15 @@ index d00eaf0..333e696 100644
      private func applySensorViewController() -> UIViewController {
          let view = LibreLoopApplySensorView(
              onNext: { [weak self] in self?.pushScanSensorView() },
-@@ -190,7 +219,7 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
+@@ -166,6 +195,7 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
+                 self.completionDelegate?.completionNotifyingDidComplete(self)
+             },
+             replaceSensor: { [weak self] in self?.startReplacementPairing() },
++            rescanSensor: { [weak self] in self?.startQuickRescan() },
+             // `delete` runs the manager's teardown and notifies the delegate
+             // itself; `notifyDelegateOfDeletion` alone skips the teardown.
+             deleteCGM: { [weak self] in
+@@ -190,7 +220,7 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
      private func startReplacementPairing() {
          guard let manager = cgmManager else { return }
          isReplacing = true
@@ -1638,19 +1735,99 @@ index d00eaf0..333e696 100644
          pushReplacementApplyView()
      }
  
+@@ -206,6 +236,17 @@ final class LibreLoopUICoordinator: UINavigationController, CGMManagerOnboarding
+         pushViewController(vc, animated: true)
+     }
+ 
++    /// MG Libre: same sensor, fresh keys — NFC recover with the saved Receiver ID.
++    private func startQuickRescan() {
++        guard let manager = cgmManager else { return }
++        guard let rid = manager.mgPrepareQuickRescan() else {
++            startReplacementPairing()
++            return
++        }
++        isReplacing = true
++        startReplacementScan(mode: .recovery(receiverID: rid))
++    }
++
+     private func pushReplacementScanView() {
+         let view = LibreLoopScanSensorView(
+             onScan: { [weak self] in self?.startReplacementScan(mode: .fresh) },
+diff --git a/LibreLoopUI/Views/LibreLoopRecoveryView.swift b/LibreLoopUI/Views/LibreLoopRecoveryView.swift
+index f0e94c4..db765b1 100644
+--- a/LibreLoopUI/Views/LibreLoopRecoveryView.swift
++++ b/LibreLoopUI/Views/LibreLoopRecoveryView.swift
+@@ -1,5 +1,6 @@
+ import SwiftUI
+ import LoopKitUI
++import LibreLoop
+ 
+ struct LibreLoopRecoveryView: View {
+     let onContinue: (UInt32) -> Void
+@@ -32,6 +33,10 @@ struct LibreLoopRecoveryView: View {
+                             .textInputAutocapitalization(.never)
+                             .monospaced()
+                             .onChange(of: receiverIDInput) { _, _ in validationError = nil }
++                            .onAppear {
++                                // MG Libre: fill in the last sensor's Receiver ID (most recoveries are that sensor).
++                                if receiverIDInput.isEmpty, let r = MGLibre.shared.history.last?.receiverID { receiverIDInput = r.uppercased() }
++                            }
+                         Text(LocalizedString("Example: `78563412`. If this sensor was paired with this app before, the value is shown as \"Receiver ID\" in the Debug Info section of the Libre 3 CGM settings page.", comment: "Receiver ID field help text"))
+                             .font(.footnote)
+                             .foregroundStyle(.secondary)
+diff --git a/LibreLoopUI/Views/LibreLoopScanSensorView.swift b/LibreLoopUI/Views/LibreLoopScanSensorView.swift
+index 6d7be9b..ffeffd0 100644
+--- a/LibreLoopUI/Views/LibreLoopScanSensorView.swift
++++ b/LibreLoopUI/Views/LibreLoopScanSensorView.swift
+@@ -50,10 +50,24 @@ struct LibreLoopScanSensorView: View {
+                 }
+                 .buttonStyle(.borderedProminent)
+ 
+-                Button(LocalizedString("Recover existing sensor", comment: "Recover existing sensor button"), action: onShowRecovery)
+-                    .font(.subheadline)
++                Text("New sensor: Start pairing. A sensor already on the arm: Recover.")
++                    .font(.footnote)
++                    .foregroundStyle(.secondary)
++                    .multilineTextAlignment(.center)
++                    .padding(.top, 14)
++
++                Button(action: onShowRecovery) {
++                    Label(LocalizedString("Recover existing sensor", comment: "Recover existing sensor button"), systemImage: "arrow.clockwise.circle.fill")
++                        .font(.headline)
++                        .frame(maxWidth: .infinity)
++                        .padding(.vertical, 14)
++                }
++                .buttonStyle(.bordered)
++                .tint(.teal)
+             }
+-            .padding()
++            .padding(.horizontal)
++            .padding(.top)
++            .padding(.bottom, 28)
+         }
+         .navigationTitle("FreeStyle Libre 3")
+         .navigationBarTitleDisplayMode(.inline)
 diff --git a/LibreLoopUI/Views/LibreLoopSettingsView.swift b/LibreLoopUI/Views/LibreLoopSettingsView.swift
-index 56e91c7..2ef2941 100644
+index 56e91c7..a97adad 100644
 --- a/LibreLoopUI/Views/LibreLoopSettingsView.swift
 +++ b/LibreLoopUI/Views/LibreLoopSettingsView.swift
-@@ -33,6 +33,7 @@ struct LibreLoopSettingsView: View {
+@@ -11,6 +11,7 @@ struct LibreLoopSettingsView: View {
+     @Environment(\.appName) private var appName
+     let didFinish: () -> Void
+     let replaceSensor: () -> Void
++    var rescanSensor: () -> Void = {}
+     let deleteCGM: () -> Void
+ 
+     @State private var confirmingDelete = false
+@@ -33,6 +34,7 @@ struct LibreLoopSettingsView: View {
          List {
              sensorImageHeader
              sensorSection
-+            MGLibreSection(cgmManager: viewModel.cgmManager, replaceSensor: replaceSensor)
++            MGLibreSection(cgmManager: viewModel.cgmManager, replaceSensor: replaceSensor, rescanSensor: rescanSensor)
              replaceSensorPromptSection
              lastReadingSection
              recentReadingsSection
-@@ -93,8 +94,11 @@ struct LibreLoopSettingsView: View {
+@@ -93,8 +95,11 @@ struct LibreLoopSettingsView: View {
                      Image(uiImage: uiImage)
                          .resizable()
                          .aspectRatio(contentMode: .fit)
@@ -1663,7 +1840,7 @@ index 56e91c7..2ef2941 100644
                  Spacer()
              }
              .listRowBackground(Color.clear)
-@@ -674,7 +678,7 @@ struct MinuteByMinuteWarningSheet: View {
+@@ -674,7 +679,7 @@ struct MinuteByMinuteWarningSheet: View {
  }
  
  final class LibreLoopSettingsViewModel: ObservableObject, LibreLoopStateObserver {
@@ -1674,10 +1851,10 @@ index 56e91c7..2ef2941 100644
      @Published private(set) var connectionStatus: LibreLoopCGMManager.ConnectionStatus
 diff --git a/LibreLoopUI/Views/MGLibreViews.swift b/LibreLoopUI/Views/MGLibreViews.swift
 new file mode 100644
-index 0000000..27c7a88
+index 0000000..4c239c0
 --- /dev/null
 +++ b/LibreLoopUI/Views/MGLibreViews.swift
-@@ -0,0 +1,585 @@
+@@ -0,0 +1,594 @@
 +// MG Libre screens inside Loop's Libre 3 CGM settings: Actions (large buttons), Sensor history,
 +// Extra upload sites, Alarms.
 +import SwiftUI
@@ -1688,11 +1865,12 @@ index 0000000..27c7a88
 +struct MGLibreSection: View {
 +    let cgmManager: LibreLoopCGMManager
 +    let replaceSensor: () -> Void
++    var rescanSensor: () -> Void = {}
 +    @ObservedObject private var mg = MGLibre.shared
 +
 +    var body: some View {
 +        Section {
-+            NavigationLink { MGLibreActionsView(cgmManager: cgmManager, replaceSensor: replaceSensor) } label: {
++            NavigationLink { MGLibreActionsView(cgmManager: cgmManager, replaceSensor: replaceSensor, rescanSensor: rescanSensor) } label: {
 +                row("hand.tap", "Actions", cgmManager.mgReleased ? "Sensor handed to another app" : "Replace, recover, hand over, reconnect, snooze…",
 +                    tint: cgmManager.mgReleased ? .orange : nil)
 +            }
@@ -1731,6 +1909,7 @@ index 0000000..27c7a88
 +struct MGLibreActionsView: View {
 +    let cgmManager: LibreLoopCGMManager
 +    let replaceSensor: () -> Void
++    var rescanSensor: () -> Void = {}
 +    @ObservedObject private var mg = MGLibre.shared
 +    @ObservedObject private var logger = LibreLoopFileLogger.shared
 +    @State private var confirmReplace = false
@@ -1745,6 +1924,13 @@ index 0000000..27c7a88
 +        ScrollView {
 +            VStack(spacing: 14) {
 +                group("Sensor") {
++                    if cgmManager.state.sensorSerial != nil, !released, !cgmManager.mgReleased, cgmManager.mgReceiverIDHex != nil {
++                        MGBigButton("Re-scan this sensor",
++                                    detail: "Bluetooth connected but no readings? Same sensor, new keys: hold the phone to the sensor. No Receiver ID to type.",
++                                    icon: "wave.3.right.circle.fill", tint: .green) {
++                            rescanSensor()
++                        }
++                    }
 +                    MGBigButton(cgmManager.state.sensorSerial == nil ? "Add a new sensor" : "Replace sensor",
 +                                detail: "Start a new Libre 3 / 3 Plus with an NFC scan", icon: "plus.circle.fill", tint: .blue) {
 +                        confirmReplace = true
